@@ -89,22 +89,43 @@ internal static class Act2StoryChecks
         return ok & Expect(left.Count == 0, $"80322/102: and nobody is left standing at the camp ({left.Count} at {camp})");
     }
 
+    // Retail (3:31:20): at the bridge she "is no longer following you" and stands there to be clicked.
     static bool EirenasStory(Options o)
     {
         using var s = Start(o, 100, 80322, 106);
         var world = s.Game.GetWorld(WorldSno.caout_town);
-        Go(s, world, world.GetActorsBySNO(ActorSno._caout_mine_rope_short).First().Position);
-        Advance(s, 80322, 117);
-        s.WaitUntil(() => Escorts(s, ActorSno._enchantressnpc).Count == 1, Soon);
-        var ok = Heard(s, 198579, "80322/117");
-        var eirena = Escorts(s, ActorSno._enchantressnpc).FirstOrDefault();
-        ok &= Expect(eirena != null && s.WaitUntil(() => eirena.OffersTalk(145343), Soon) && !eirena.OffersTalk(86196), "80322/117: she offers her story (145343), not 86196");
-        if (!ok) return false;
+        List<Actor> Eirenas() => world.GetActorsBySNO(ActorSno._enchantressnpc).Where(a => Shown(a) && a.IsRevealedToPlayer(s.Bot0.Player)).ToList();
+        const ActorSno rope = ActorSno._caout_mine_rope_short;
+        var bridge = world.GetActorBySNO(ActorSno._caoutstingingwinds_illusion_bridge).Position;
+        Go(s, world, world.GetActorBySNO(ActorSno._caldeumguard_cleaver_a_jarulf).Position);
+        // A resumed game has no escort: the step that adds her runs with the hero there.
+        lock (s.Game.UpdateLock) s.Game.QuestProgress.AddUniqueFollower(world, ActorSno._enchantressnpc);
+        s.WaitUntil(() => Eirenas().Count == 1, Soon);
+        s.WaitUntil(() => false, Moment);
+        var escort = Eirenas().FirstOrDefault();
+        var ok = Expect(Eirenas().Count == 1 && ClientClick.Refusal(s.Bot0, escort) != null, $"80322/106: the client can't click her while she follows ({Eirenas().Count})");
+        Advance(s, 80322, 58);
+        lock (s.Game.UpdateLock) world.SpawnMonster(rope, s.Bot0.Player.Position);
+        s.Bot0.MoveTo(s.Bot0.Player.Position);
+        ok &= Expect(!s.WaitUntil(() => !At(s, 80322, 58), Moment), $"80322/58: the ropes of a ruined mine are not the bridge ({Step(s)})");
+        Go(s, world, world.GetActorsBySNO(rope).MinBy(r => PowerMath.Distance2D(r.Position, bridge)).Position);
+        ok &= Expect(s.WaitUntil(() => At(s, 80322, 117), Soon), $"80322/58: the bridge ends the step ({Step(s)})");
+        ok &= Heard(s, 198579, "80322/117");
+        var eirena = Eirenas().FirstOrDefault();
+        var refusal = eirena == null ? "nobody is there" : ClientClick.Refusal(s.Bot0, eirena);
+        ok &= Expect(Eirenas().Count == 1 && refusal == null, $"80322/117: the client lets the hero click her ({refusal ?? "it does"})");
+        if (eirena == null) return false;
+        var waits = new Vector3D(eirena.Position);
+        ok &= Expect(PowerMath.Distance2D(waits, s.Bot0.Player.Position) < 15f, $"80322/117: she is beside the hero ({waits}, {s.Bot0.Player.Position})");
+        s.WaitUntil(() => false, Moment);
+        ok &= Expect(PowerMath.Distance2D(waits, eirena.Position) < 1f, $"80322/117: and waits there ({waits} -> {eirena.Position})");
+        ok &= Expect(s.Bot0.Player.CountFollowers(ActorSno._enchantressnpc) == 0, "80322/117: she follows no longer");
         Go(s, world, eirena.Position);
         s.Bot0.Use(-1, eirena);
-        ok &= Expect(s.WaitUntil(() => s.Bot0.Player.Conversations.IsOpen(145343), Soon), "80322/117: a click starts it");
+        ok &= Expect(s.WaitUntil(() => s.Bot0.Player.Conversations.IsOpen(145343), Soon), "80322/117: a click starts her story (145343)");
         Skip(s, 145343);
-        return ok & Expect(s.WaitUntil(() => !At(s, 80322, 117), Soon), $"80322/117: its end ends the step ({Step(s)})");
+        ok &= Expect(s.WaitUntil(() => !At(s, 80322, 117), Soon), $"80322/117: its end ends the step ({Step(s)})");
+        return ok & Expect(s.WaitUntil(() => Eirenas().Count == 0, Soon), $"{Step(s)}: and she is gone from the bridge ({Eirenas().Count})");
     }
 
     static bool Maghda(Options o)

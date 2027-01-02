@@ -654,21 +654,32 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 	}
 	#endregion
 	#region InspiringPresence
-	[ImplementsPowerSNO(205707)]
+	[ImplementsPowerSNO(205546)]
 	[ImplementsPowerBuff(0)]
 	public class InspiringPresenceBuff : PowerBuff
 	{
+		private float _regen;
+
+		// After a shout: the barbarian and the heroes around regenerate 3% of their life per second.
+		public static void Shout(Actor user)
+		{
+			if (user is not Player barbarian || !barbarian.SkillSet.HasPassive(205546)) return;
+			foreach (var hero in user.World.Players.Values.Where(p => PowerMath.Distance2D(p.Position, user.Position) <= 100f).ToList())
+				user.World.BuffManager.AddBuff(user, hero, new InspiringPresenceBuff());
+		}
+
 		public override void Init()
 		{
 			base.Init();
-			Timeout = WaitSeconds(60f);
+			Timeout = WaitSeconds(ScriptFormula(4));
 		}
 
 		public override bool Apply()
 		{
 			if (!base.Apply())
 				return false;
-			Target.Attributes[GameAttributes.Hitpoints_Regen_Per_Second] += (Target.Attributes[GameAttributes.Hitpoints_Max_Total]) / 100;
+			_regen = 0.03f * Target.Attributes[GameAttributes.Hitpoints_Max_Total];
+			Target.Attributes[GameAttributes.Hitpoints_Regen_Per_Second_Bonus] += _regen;
 			Target.Attributes.BroadcastChangedIfRevealed();
 			return true;
 		}
@@ -676,7 +687,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 		public override void Remove()
 		{
 			base.Remove();
-			Target.Attributes[GameAttributes.Hitpoints_Regen_Per_Second] -= (Target.Attributes[GameAttributes.Hitpoints_Max_Total]) / 100;
+			Target.Attributes[GameAttributes.Hitpoints_Regen_Per_Second_Bonus] -= _regen;
 			Target.Attributes.BroadcastChangedIfRevealed();
 		}
 	}
@@ -761,29 +772,45 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 	}
 	#endregion
 	#region Brooding
+	// Each second the hero stands still adds a stack and keeps the others; they all end 5 seconds after the hero moves.
 	[ImplementsPowerSNO(210801)]
-	[ImplementsPowerBuff(0)]
-	public class BroodingCooldownBuff : PowerBuff
+	[ImplementsPowerBuff(3, true)]
+	public class BroodingBuff : PowerBuff
 	{
+		private float _regen;
+
 		public override void Init()
 		{
 			base.Init();
-			Timeout = WaitSeconds(3f);
+			Timeout = WaitSeconds(ScriptFormula(2));
+			MaxStackCount = (int)ScriptFormula(1);
 		}
 
 		public override bool Apply()
 		{
 			if (!base.Apply())
 				return false;
-			Target.Attributes[GameAttributes.Hitpoints_Regen_Per_Second] -= Target.Attributes[GameAttributes.Hitpoints_Max_Total] / 100;
-			Target.Attributes.BroadcastChangedIfRevealed();
+			Set(StackCount * ScriptFormula(0) * Target.Attributes[GameAttributes.Hitpoints_Max_Total]);
+			return true;
+		}
+
+		public override bool Stack(Buff buff)
+		{
+			base.Stack(buff);
+			Set(StackCount * ScriptFormula(0) * Target.Attributes[GameAttributes.Hitpoints_Max_Total]);
 			return true;
 		}
 
 		public override void Remove()
 		{
 			base.Remove();
-			Target.Attributes[GameAttributes.Hitpoints_Regen_Per_Second] += Target.Attributes[GameAttributes.Hitpoints_Max_Total] / 100;
+			Set(0);
+		}
+
+		private void Set(float regen)
+		{
+			Target.Attributes[GameAttributes.Hitpoints_Regen_Per_Second_Bonus] += regen - _regen;
+			_regen = regen;
 			Target.Attributes.BroadcastChangedIfRevealed();
 		}
 	}

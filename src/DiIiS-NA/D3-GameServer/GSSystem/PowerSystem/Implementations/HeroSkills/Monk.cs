@@ -2713,7 +2713,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 
 			public override void Init()
 			{
-				Regen = 10 + 0.0125f * (float)Math.Pow(User.Attributes[GameAttributes.Level], 3);
+				Regen = 0.02f * ScriptFormulaEvaluator.BalanceTable("Healing", User.Attributes[GameAttributes.Level]);
 				LoH = 10 + 0.008f * (float)Math.Pow(User.Attributes[GameAttributes.Level], 3);
 			}
 
@@ -2759,6 +2759,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 
 					foreach (Actor ally in GetAlliesInRadius(Target.Position, ScriptFormula(0)).Actors)
 					{
+						if (ally == Target) continue; // this buff already does it all for the monk
 						if (!HasBuff<CastGroupBuff>(ally))
 							AddBuff(ally, new CastGroupBuff(User, Regen, LoH,
 									User.Attributes[GameAttributes.Rune_B, 373143] > 0,
@@ -2872,7 +2873,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 				if (HeavenlyBody) Target.Attributes[GameAttributes.Vitality_Bonus_Percent] -= 0.1f;
 				if (TimeOfNeed) Target.Attributes[GameAttributes.Resistance_Percent_All] -= 0.2f;
 
-				Target.Attributes[GameAttributes.Hitpoints_Regen_Bonus_Percent] -= Regen;
+				Target.Attributes[GameAttributes.Hitpoints_Regen_Per_Second_Bonus] -= Regen;
 
 				if (_unityBonus)
 				{
@@ -3767,7 +3768,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 				if (base.Update())
 					return true;
 
-				if (User.World.Game.TickCounter % 300 == 0)
+				if (User.World.Game.Every(300))
 				{
 					if (ally != null && ally.Dead)
 					{

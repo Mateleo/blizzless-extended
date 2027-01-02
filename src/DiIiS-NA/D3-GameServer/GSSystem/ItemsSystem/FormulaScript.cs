@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using DiIiS_NA.Core.Helpers.Math;
+using DiIiS_NA.GameServer.GSSystem.PowerSystem;
 using DiIiS_NA.GameServer.MessageSystem;
 
 namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
@@ -12,19 +13,21 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 	{
 		private static readonly Logger Logger = LogManager.CreateLogger();
 
+		private const int HeroLevel = 3, HealingTable = 94;
+
 		private static float BinaryIntToFloat(int n)
 		{
 			return BitConverter.Int32BitsToSingle(n);
 		}
 
-		public static bool Evaluate(int[] script, ItemRandomHelper irh, out float result)
+		public static bool Evaluate(int[] script, ItemRandomHelper irh, out float result, int? level = null)
 		{
 			float minValue;
 			float maxValue;
-			return Evaluate(script, irh, out result, out minValue, out maxValue);
+			return Evaluate(script, irh, out result, out minValue, out maxValue, level: level);
 		}
 
-		public static bool Evaluate(int[] script, ItemRandomHelper irh, out float result, out float minValue, out float maxValue, bool? maximize = null)
+		public static bool Evaluate(int[] script, ItemRandomHelper irh, out float result, out float minValue, out float maxValue, bool? maximize = null, int? level = null)
 		{
 			result = 0;
 			Stack<float> stack = new Stack<float>(64);
@@ -70,10 +73,24 @@ namespace DiIiS_NA.GameServer.GSSystem.ItemsSystem
 								numb1 = minValue = stack.Pop();
 								stack.Push(maximize.HasValue ? (maximize.Value ? maxValue : minValue) : irh.Next(numb1, numb2));
 								break;
+							case 11 when level != null: // Table(Healing, level)
+								if (stack.Count < 2)
+								{
+									Logger.Error("Stack underflow");
+									return false;
+								}
+								numb2 = stack.Pop();
+								if (stack.Pop() != HealingTable) return false;
+								stack.Push(ScriptFormulaEvaluator.BalanceTable("Healing", (int)numb2));
+								break;
 							default:
 								Logger.Error("Unimplemented function");
 								return false;
 						}
+						break;
+					case 5 when level != null: // an identifier and its three arguments
+						stack.Push(script[pos + 1] == HeroLevel ? level.Value : script[pos + 1]);
+						pos += 4;
 						break;
 					case 5:
 						++pos;

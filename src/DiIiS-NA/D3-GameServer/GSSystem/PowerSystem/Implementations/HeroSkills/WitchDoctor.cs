@@ -1133,7 +1133,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 				if (Rune_E > 0)
 				{
 					regenBonus = ScriptFormula(10) * User.Attributes[GameAttributes.Hitpoints_Max_Total, 0];
-					User.Attributes[GameAttributes.Hitpoints_Regen_Per_Second] += regenBonus;
+					User.Attributes[GameAttributes.Hitpoints_Regen_Per_Second_Bonus] += regenBonus;
 				}
 				User.Attributes.BroadcastChangedIfRevealed();
 				return true;
@@ -1148,7 +1148,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 				}
 				if (Rune_E > 0)
 				{
-					User.Attributes[GameAttributes.Hitpoints_Regen_Per_Second] -= regenBonus;
+					User.Attributes[GameAttributes.Hitpoints_Regen_Per_Second_Bonus] -= regenBonus;
 				}
 				User.Attributes[GameAttributes.Has_Look_Override] = false;
 				User.Attributes[GameAttributes.Walk_Passability_Power_SNO] = -1;

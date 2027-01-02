@@ -365,6 +365,12 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 
 		public int TickCounter => _tickCounter;
 
+		private int _previousTick;
+
+		// True in the one update that reaches or passes a multiple of the period. A late update adds several steps at once, so
+		// the clock doesn't stop on every multiple.
+		public bool Every(int ticks) => _tickCounter / ticks != _previousTick / ticks;
+
 		private uint _lastSceneId = 0x04000000;
 
 		public uint NewSceneId
@@ -536,7 +542,11 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 				lock (_updateLock)
 				{
 					// A paused client stops its own clock too, and would jump ahead on the ticks it missed.
-					if (!Paused && !SoftPaused) Interlocked.Add(ref _tickCounter, ticks);
+					if (!Paused && !SoftPaused)
+					{
+						_previousTick = _tickCounter;
+						Interlocked.Add(ref _tickCounter, ticks);
+					}
 					lockAcquiredMs = tickWatch.ElapsedMilliseconds;
 					if (TryStartClosing())
 					{

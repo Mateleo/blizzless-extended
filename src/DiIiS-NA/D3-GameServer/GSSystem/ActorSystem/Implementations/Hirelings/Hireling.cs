@@ -98,7 +98,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.Hirelings
 			Attributes[GameAttributes.Primary_Damage_Attribute] = (int)Table.Attribute + 1;
 			Attributes[GameAttributes.Crit_Percent_Cap] = player.Toon.HeroTable.CritPercentCap;
 
-			_lastResourceUpdateTick = 0;
+			_lastResourceUpdateTick = World.Game.TickCounter;
 			Attributes[GameAttributes.SkillKit] = skillKit;
 			WalkSpeed = 0.45f;
 
@@ -375,7 +375,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.Hirelings
 			if (World == null || Dead)
 				return;
 
-			if (World.Game.TickCounter % 30 == 0)
+			if (World.Game.Every(30))
 			{
 				float tickSeconds = 1f / 60f * (World.Game.TickCounter - _lastResourceUpdateTick);
 				_lastResourceUpdateTick = World.Game.TickCounter;

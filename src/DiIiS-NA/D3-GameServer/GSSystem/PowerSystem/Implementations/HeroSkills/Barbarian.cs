@@ -572,9 +572,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 		{
 			StartCooldown(EvalTag(PowerKeys.CooldownTime));
 			GeneratePrimaryResource(ScriptFormula(13));
-			if ((User as Player).SkillSet.HasPassive(205546))
-				foreach (var plr in User.World.Players.Values)
-					AddBuff(plr, new InspiringPresenceBuff());
+			InspiringPresenceBuff.Shout(User);
 
 			foreach (Actor enemy in GetEnemiesInRadius(User.Position, ScriptFormula(9)).Actors)
 			{
@@ -756,9 +754,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 
 			AddBuff(User, new BattleRageEffect());
 
-			if ((User as Player).SkillSet.HasPassive(205546))
-				foreach (var plr in User.World.Players.Values)
-					AddBuff(plr, new InspiringPresenceBuff());
+			InspiringPresenceBuff.Shout(User);
 
 			yield break;
 		}
@@ -1556,9 +1552,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 
 			AddBuff(User, new WarCryBuff());
 
-			if ((User as Player).SkillSet.HasPassive(205546))
-				foreach (var plr in User.World.Players.Values)
-					AddBuff(plr, new InspiringPresenceBuff());
+			InspiringPresenceBuff.Shout(User);
 
 			foreach (Actor ally in GetAlliesInRadius(User.Position, ScriptFormula(11)).Actors)
 			{
@@ -1573,6 +1567,8 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 		[ImplementsPowerBuff(0)]
 		class WarCryBuff : PowerBuff
 		{
+			private float _regen;
+
 			public override void Init()
 			{
 				Timeout = WaitSeconds(ScriptFormula(2));
@@ -1583,21 +1579,22 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 				if (!base.Apply())
 					return false;
 
-				User.Attributes[GameAttributes.Armor_Bonus_Percent] += ScriptFormula(0);
+				Target.Attributes[GameAttributes.Armor_Bonus_Percent] += ScriptFormula(0);
 				if (Rune_B > 0)
 				{
-					User.Attributes[GameAttributes.Dodge_Chance_Bonus] += ScriptFormula(14);
+					Target.Attributes[GameAttributes.Dodge_Chance_Bonus] += ScriptFormula(14);
 				}
 				if (Rune_C > 0)
 				{
-					User.Attributes[GameAttributes.Resistance_Percent_All] += ScriptFormula(4);
+					Target.Attributes[GameAttributes.Resistance_Percent_All] += ScriptFormula(4);
 				}
 				if (Rune_E > 0)
 				{
-					User.Attributes[GameAttributes.Hitpoints_Max_Percent_Bonus] += ScriptFormula(5);
-					User.Attributes[GameAttributes.Hitpoints_Regen_Per_Second] += ScriptFormula(6);
+					Target.Attributes[GameAttributes.Hitpoints_Max_Percent_Bonus] += ScriptFormula(5);
+					_regen = ScriptFormula(6);
+					Target.Attributes[GameAttributes.Hitpoints_Regen_Per_Second_Bonus] += _regen;
 				}
-				User.Attributes.BroadcastChangedIfRevealed();
+				Target.Attributes.BroadcastChangedIfRevealed();
 
 				return true;
 			}
@@ -1606,21 +1603,21 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations
 			{
 				base.Remove();
 
-				User.Attributes[GameAttributes.Armor_Bonus_Percent] -= ScriptFormula(0);
+				Target.Attributes[GameAttributes.Armor_Bonus_Percent] -= ScriptFormula(0);
 				if (Rune_B > 0)
 				{
-					User.Attributes[GameAttributes.Dodge_Chance_Bonus] -= ScriptFormula(14);
+					Target.Attributes[GameAttributes.Dodge_Chance_Bonus] -= ScriptFormula(14);
 				}
 				if (Rune_C > 0)
 				{
-					User.Attributes[GameAttributes.Resistance_Percent_All] -= ScriptFormula(4);
+					Target.Attributes[GameAttributes.Resistance_Percent_All] -= ScriptFormula(4);
 				}
 				if (Rune_E > 0)
 				{
-					User.Attributes[GameAttributes.Hitpoints_Max_Percent_Bonus] -= ScriptFormula(5);
-					User.Attributes[GameAttributes.Hitpoints_Regen_Per_Second] -= ScriptFormula(6);
+					Target.Attributes[GameAttributes.Hitpoints_Max_Percent_Bonus] -= ScriptFormula(5);
+					Target.Attributes[GameAttributes.Hitpoints_Regen_Per_Second_Bonus] -= _regen;
 				}
-				User.Attributes.BroadcastChangedIfRevealed();
+				Target.Attributes.BroadcastChangedIfRevealed();
 			}
 		}
 	}

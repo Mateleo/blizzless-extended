@@ -598,12 +598,6 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem.Payloads
 								TotalDamage *= 0.85f;
 							break;
 						}
-						case ToonClass.DemonHunter:
-						{
-							if (playerTarget.SkillSet.HasPassive(210801) && playerTarget.World.BuffManager.GetFirstBuff<BroodingCooldownBuff>(playerTarget) == null)
-								playerTarget.World.BuffManager.AddBuff(playerTarget, playerTarget, new BroodingCooldownBuff());
-							break;
-						}
 						case ToonClass.Crusader:
 						{
 							TotalDamage *= 0.7f;

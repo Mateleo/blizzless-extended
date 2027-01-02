@@ -93,6 +93,8 @@ class CampaignAudit(unittest.TestCase):
         self.assertEqual("[]", findings(frame(0, leah(60)), frame(250, leah(6))))
         self.assertIn("jump", findings(frame(0, leah(35)), frame(250, leah(6))))
         self.assertIn("jump", findings(frame(0, leah(60)), frame(250, leah(120))))
+        # The hero runs on between the two samples.
+        self.assertEqual("[]", findings(frame(0, leah(-38)), frame(250, leah(0), x=12)))
 
     def test_leaving_garden_closes_observation_before_turn_in(self):
         cain = actor("_caindungeon", known=False)

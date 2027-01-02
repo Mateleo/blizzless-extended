@@ -97,6 +97,7 @@ recordings.
 | `minimap` | 1 | Act IV's vendor scenes show on the minimap |
 | `scenelight` | 1 | No second copy of client scenery; each scene has its own weather, music and sound |
 | `scriptdoors` | 1 | Doors nobody can open are shown open; quest gates stay shut |
+| `opendoors` | 1 | Every campaign door with an open quest range: shut before it, open once it begins and for a hero who resumes in it |
 | `westmgate` | 1 | Westmarch gates start open or shut as their mode and quest want |
 | `ambientdeaths` | 1 | Crows, rocks and collapsing walls go off at their distance and leave the right remains; the dying guard (#363) crawls at the crawl's own pace while he speaks |
 | `traps` | 1 | Every trap hurts who it should, when its animation strikes |
@@ -131,6 +132,7 @@ recordings.
 | `necro` | 1 | Command Golem's cooldown for each rune |
 | `barbarian` | 1 | Attack speed buffs end cleanly; Revenge uses up its free cast |
 | `resistances` | 1 | The client is told the server's resistances |
+| `liferegen` | 4 | Life per Second from gear, paragon points, passives and mantras heals at the rate shown, and ends with its buff |
 | `killscope` | 1 | Kills in another world don't count; story uniques stay out of the campaign's random pool |
 
 ### Items, rewards and progress
@@ -223,7 +225,7 @@ recordings.
 | `act1handoff` | 2 | Both heroes get the next quest once |
 | `jointemplar` | 1 and 2 | Reign of the Black King: Join the Templar |
 | `templarritual` | 1 and 2 | Templar rescue ritual: 6 channeler beams, per-cultist cleanup, party join/return, resume, Adventure Mode |
-| `wortham` | 1 | The Doom in Wortham: berserkers and priest |
+| `wortham` | 1 | The Doom in Wortham: berserkers and priest; the chapel breaks open over its cellar, and stays so |
 | `cainshouse` | 1 and 2 | Cain's House ritual: red arcs, combat suppression, blast kills, floor portal, skip cleanup |
 | `spiderqueen` | 1 | Trailing the Coven: the web woman and Queen Araneae |
 | `angel` | 1 | The Imprisoned Angel: the six prisoners |
@@ -334,6 +336,10 @@ with the rule, quest and step, actor SNO, world and position. A finding does not
 | `npc-off-navmesh` | A walking NPC or follower is off the navmesh (into or through a wall) |
 | `projectile-never-ends` | A projectile is alive for 12 s |
 | `attack-without-target` | One attacker launches 3 projectiles in a step with no enemy within 90 units |
+
+`autoplay` adds one of its own, `talk-not-clickable`: the quest waits for a talk with somebody the client would not let
+its player click, by the client's own test on what it was sent (`ClientClick.cs`). A scene that opens its step by itself
+is left out. A speaker who is still an escort offers no talk at all: the run stalls there.
 
 A known and explained case goes in `PlaythroughRules.Allowed`, with its reason. Every rule has a bad and a clean
 case in `tests/CombatRegression/PlaythroughRuleChecks.cs`. Not detected: what only the client draws (a menu that

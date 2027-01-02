@@ -1,5 +1,4 @@
-﻿using DiIiS_NA.Core.MPQ;
-using DiIiS_NA.D3_GameServer.Core.Types.SNO;
+﻿using DiIiS_NA.D3_GameServer.Core.Types.SNO;
 using DiIiS_NA.GameServer.Core.Types.SNO;
 using DiIiS_NA.GameServer.Core.Types.TagMap;
 using DiIiS_NA.GameServer.GSSystem.MapSystem;
@@ -35,22 +34,33 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 				Attributes[GameAttributes.Gizmo_State] = 1;
 				Attributes[GameAttributes.Disabled] = true;
 			}
+			else if (OpenQuestRange > 0) World.Game.QuestManager.OnQuestProgress += Follow;
 			HidePortalsBehind();
+		}
+
+		// The quest steps during which the marker has the door open, whoever opened it, or nobody in this game.
+		int? OpenQuestRange => Tags?.ContainsKey(MarkerKeys.OpenQuestRange) == true ? Tags[MarkerKeys.OpenQuestRange].Id : null;
+
+		// Cain opens the Cathedral bookshelf and Leah the gate of Old Tristram, each in a scene of the step the range begins with.
+		bool SceneOpensIt() => World.Game.CurrentQuest == 72095 && (SNO, World.Game.CurrentStep) is
+			(ActorSno._trdun_cath_bookcaseshelf_door_reverse, 19) or (ActorSno._trout_oldtristram_exit_gate, 49);
+
+		void Follow()
+		{
+			if (World != null && !isOpened && StartsOpen()) Open();
+		}
+
+		public override void Destroy()
+		{
+			if (World != null && OpenQuestRange > 0) World.Game.QuestManager.OnQuestProgress -= Follow;
+			base.Destroy();
 		}
 
 		bool StartsOpen()
 		{
 			if (SNO == ActorSno._trout_oldtristram_exit_gate && World.Game.CurrentAct == 3000) return true;
-			// In Campaign the quest scripts open these doors as the story reaches them (Leah's gate, the Cathedral bookshelf,
-			// Gideon's Court); only Adventure Mode, which has no story to open them, reads the open quest range here.
-			if (Tags?.ContainsKey(MarkerKeys.OpenQuestRange) == true)
-			{
-				int qrSno = Tags[MarkerKeys.OpenQuestRange].Id;
-				return World.Game.CurrentAct == 3000 && qrSno > 0 &&
-				       MPQStorage.Data.Assets[SNOGroup.QuestRange].TryGetValue(qrSno, out var asset) &&
-				       asset.Data is DiIiS_NA.Core.MPQ.FileFormats.QuestRange range &&
-				       World.Game.QuestManager.IsOpenInAdventureMode(range);
-			}
+			if (OpenQuestRange is { } range)
+				return World.Game.QuestManager.IsInQuestRange(range) && !SceneOpensIt();
 			if (SNO is ActorSno._x1_westm_door_gate or ActorSno._x1_westm_door_gate_soul
 			    or ActorSno._x1_fortress_crystal_prison_shield or ActorSno._p43_ad_westm_door_giant_lowering) return true;
 			return ActorData.TagMap.ContainsKey(ActorKeys.ClientTargetable) && ActorData.TagMap[ActorKeys.ClientTargetable] == 0 &&

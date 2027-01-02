@@ -19,7 +19,8 @@ public sealed class PlaythroughRules
             $"{Rule} at {Quest}/{Step}: {Sno} #{Actor} in {World} ({At.X:0.#}, {At.Y:0.#}, {At.Z:0.#}): {Detail}");
     }
 
-    public sealed record Hero(uint Id, string World, Spot At);
+    // Entries: how often the hero came into a world. A trip through a portal and back can be over between two samples.
+    public sealed record Hero(uint Id, string World, Spot At, int Entries = 0);
 
     // Revealed: to the hero nearest to it in its world. Talks: that hero can interact with it (an NPC's menu or line).
     public sealed record ActorView
@@ -143,12 +144,15 @@ public sealed class PlaythroughRules
 
     void Movement(Frame f, long gap, List<Finding> found, HashSet<string> alive)
     {
-        var relocated = f.Heroes.Any(h => !_heroes.TryGetValue(h.Id, out var was) || was.World != h.World ||
+        var relocated = f.Heroes.Any(h => !_heroes.TryGetValue(h.Id, out var was) || was.World != h.World || was.Entries != h.Entries ||
             was.At.Distance(h.At) > Limits.HeroRelocated);
         var still = f.Heroes.Where(h => _heroes.TryGetValue(h.Id, out var was) && was.World == h.World && was.At.Distance(h.At) < 0.3f)
             .ToList();
         var people = f.Actors.Where(a => a.Shown && a.Revealed && (a.Npc || a.Escort))
             .GroupBy(a => (a.World, Person: Persons.GetValueOrDefault(a.Sno, a.Sno)));
+        // Once no hero is left in a world, nobody sees where its people go: whoever comes back a moment later finds them elsewhere.
+        foreach (var left in _heroes.Values.Select(h => h.World).Where(w => f.Heroes.All(h => h.World != w)).ToHashSet())
+            foreach (var key in _people.Keys.Where(k => k.StartsWith($"{left}|")).ToList()) _people.Remove(key);
         var seen = new HashSet<string>();
         foreach (var group in people)
         {
@@ -166,7 +170,7 @@ public sealed class PlaythroughRules
                 var offscreenRangeSwap = was.Actor.Id != a.Id &&
                     was.Actor.QuestRange != null && a.QuestRange != null && was.Actor.QuestRange != a.QuestRange &&
                     was.Actor.HeroDistance > Limits.ScreenRadius && a.HeroDistance > Limits.ScreenRadius;
-                if (moved > limit && !(a.Escort && was.Actor.HeroDistance > Limits.CatchUp) && !offscreenRangeSwap)
+                if (moved > limit && !(a.Escort && f.Heroes.Any(h => h.World == a.World && h.At.Distance(was.Actor.At) > Limits.CatchUp)) && !offscreenRangeSwap)
                     Report(found, $"jump|{key}|{f.Quest}|{f.Step}", new("npc-jump", f.Quest, f.Step, a.Sno, a.Id, a.World, a.At,
                         FormattableString.Invariant($"moved {moved:0.#} units at once, from ({was.Actor.At.X:0.#}, {was.Actor.At.Y:0.#})")));
             }

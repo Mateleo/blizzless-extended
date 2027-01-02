@@ -210,6 +210,7 @@ namespace DiIiS_NA.REST
 				d["blocked_by"] = BlockingDoor(a)?.GlobalID;
 			}
 			if (a is Door door) d["open"] = door.isOpened;
+			if (a is Gizmo) d["state"] = a.Attributes[GameAttributes.Gizmo_State];
 			if (a is InteractiveNPC)
 			{
 				d["icon"] = a.Attributes[GameAttributes.Conversation_Icon, player.PlayerIndex];

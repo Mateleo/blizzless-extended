@@ -65,6 +65,9 @@ The [playthrough detectors](../tests/HeadlessPlay/README.md#playthrough-detector
   (`act3mechanics`).
 - **Companions** are copies of the NPC with the same SNO. Code that hides an NPC's variants (`World.ShowOnlyNumNPC`) must
   leave them alone (`escortstory`).
+- **Talks with a companion:** a quest that asks for one (`OfferQuestTalk`) has the companion stop following and wait as an NPC
+  ("... is no longer following you!"). The client lets nobody click a companion: its test (`FUN_1407d7840`) wants `Is_NPC` and
+  refuses whoever has a `Pet_Owner` or is `NPC_Is_Escorting`. Bots skip that test; `ClientClick` repeats it (`act2story`, #513).
 - **Bubbles:** a speaker has one, and their next line replaces it. A line with a text per gender has one timed child node
   per gender (`barkoverlap`, `barklength`).
 - **Gestures:** an NPC plays the animation its line names and idles on its talk animation (70064). A hero's gesture has
@@ -107,6 +110,10 @@ The [playthrough detectors](../tests/HeadlessPlay/README.md#playthrough-detector
 - **Act cinematics:** an act change sends `ActTransitionMessage` without `OnJoin`, and the client plays the act's cinematic (Cain's funeral, the Black Soulstone, Heaven's gate, the Reaper of Souls opening), then the `PlayCutscene(0)` map queued after it. A hero who joins later gets `OnJoin` and no cinematic (`actchange`).
 - **Heard topics** (`TalkMenuGossip`) are kept per hero across games: no asterisk and a grey row for them. Quest talks are not kept, so a replayed story still plays them on the click (`heardtopics`).
 - **Opening animations** play whole: the Jar of Souls' lasts its 60 seconds.
+- **Doors with an open quest range** (marker tag 527376) stand open throughout it, whoever opened them, also for a hero who resumes there
+  (`opendoors`). Cain's bookshelf and Leah's gate are left to their scenes in the range's first step.
+- **Wortham's chapel** is one gizmo, its side door included, broken by range 181342 (73236/63), which no marker names: state 1
+  (70160), then the rest of the roof (70416), then it lies open (70432) (`wortham`).
 - **Boss doors:** `BossEncounterMessage` is for a party. A hero alone goes straight in (`belialportal`, `bossdoorparty`).
 - **Shots** leave from `SingleProjectileSkill.SetProjectile`'s height, and nobody but a boss shoots where a wall is in the way
   (`World.HasClearShot`). Who has one in the way walks around it (`monsterreach`).
@@ -123,6 +130,9 @@ The [playthrough detectors](../tests/HeadlessPlay/README.md#playthrough-detector
   Daughters on death (`spiderqueen`, `bosspowers`).
 - **Scripted cinematics** (`SceneScript.IsCinematic`) suppress player targeting/power casts and pause minion/hireling brains while active; scripted kills (`Living.Kill`) zero hit points and set `Dead = true` before applying `DeathPayload` (`cainshouse`).
 - **Looping ritual ropes** (`RopeEffectMessageACDToACD`): the 2.8.0 client only ends a looping rope when an endpoint actor is removed (`FUN_1404da850`), while monster corpses stay alive during their death fade. Attach each beam to a dedicated `_generic_proxy` `EffectActor` destroyed on its channeler's death (`RitualBeamGroup`), and sync active proxies on `Actor.Revealed` so late-joining and returning heroes see only surviving beams (`templarritual`, `strangerritual`, `cainshouse`).
+- **Life per Second** comes from gear, paragon points, passives and buffs. Every class's own regeneration is 0 (`HPRegen` in the hero table);
+  *hit recovery* (10 + level) is about staggering, not life. Paragon points and Vigilant follow the `Healing` table: 0.0004 and 0.005 of it.
+  Buffs write `Hitpoints_Regen_Per_Second_Bonus`: working out the gear's stats anew overwrites `Hitpoints_Regen_Per_Second`.
 
 ## Our choices
 
@@ -172,6 +182,8 @@ Retail data and footage don't give these. Correct them if a clip does.
 - **Not played:** the green sky of Caldeum's evacuation, Cydaea's 207632, and Act V's events 365120 (Firestorm) and 368970 (Treason's Final Reward), whose scenes no map holds.
 - **Kill streaks:** ours last 4 s after a kill. In footage they end about 2.6 s after the last one, but blows seem to keep them
   going too. Destroying objects and killing with traps pay experience, where live gives speed and resource.
+- **Healing skills** ignore the share of your Life per Second that their tooltips add (7% for Mantra of Healing). Except for that
+  mantra's, their amounts are estimates, not the `Healing` table's.
 - **Followers' skills:** a hired follower only strikes or shoots; none of the skills picked for them is used.
 - **Followers in trouble:** a follower whose life runs out is back at full life at once. Their life regeneration is a guess.
 - **Not placed:** Leah in the Archives lobby (57337/35).

@@ -28,6 +28,7 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 		// The group tag of the ambush's markers, in the scene of the illusory wall, and the middle of them.
 		const int Ambush = -1206770000, IllusoryWall = 31389;
 		static readonly Vector3D AmbushPlace = new(190f, 162f, 189f);
+		InteractiveNPC _eirenaAtTheBridge;
 
 		void WalkIntoTheAmbush(World town)
 		{

@@ -44,8 +44,10 @@ New changes go under a new version at the top. Once a version is tagged, it gets
 ### The story
 
 - **The cinematic at the end of an act plays again** ([#514](https://github.com/Mateleo/blizzless-extended/issues/514)). Leaving Act I for Caldeum shows Cain's funeral before the Act II map, as in the live game, and the end of Acts II, III and IV shows the Black Soulstone, Heaven's gate and the Reaper of Souls opening before their maps. Before, only the map played. Everyone in the party sees it; a hero who joins afterwards does not.
+- **Wortham's chapel breaks open over its cellar** ([#523](https://github.com/Mateleo/blizzless-extended/issues/523)). When the last Dark Berserker falls, the steeple comes down, the side door bursts and the chapel burns, as in the live game, so the way into the cellar no longer looks shut. Doors the story has opened are also open when you come back to your game later: New Tristram's northwest gate, the Khazra barricade, Leoric's Manor, the Dahlgur aqueducts (whose way in refused your click), Siegebreaker's gates, the way to Cydaea and the sigil door before Diablo, which never opened.
 - **Adria's hut is searched as soon as you step in** ([#442](https://github.com/Mateleo/blizzless-extended/issues/442)). The objective waited until you stood right by the hole in the floor, so you could fight through the hut, break its furniture and still not hear Leah's "Look, a hidden cellar! Follow me!". It now ends at the doorway, as in the live game.
 - **Deckard Cain's first scene with the Skeleton King plays like the live game** ([#444](https://github.com/Mateleo/blizzless-extended/issues/444)). Cain trips as he runs from the breaking ledge, slides on and gets up instead of stumbling on the spot and snapping sideways. The skeletons fall with the floor, no rubble lands in him, and he backs away from the king and comes forward again as the guards rise. After the fight he faces the stairs you came from.
+- **Eirena can be clicked at the Black Canyon Bridge** ([#513](https://github.com/Mateleo/blizzless-extended/issues/513)). In *Shadows in the Desert* you were asked to talk to the Enchantress, but nothing happened when you clicked her, so Act II stopped there. She now stops following you at the bridge and waits for you to click her, as in the live game, and so does any companion a quest asks you to talk to.
 - **The gate to a boss is marked** ([#444](https://github.com/Mateleo/blizzless-extended/issues/444)). When your objective lies behind a boss gate, as with Cain, the Skeleton King or Maghda, the gate has its pulsing ring and its icon on the minimap, in every act.
 - **Leah fights in the Slaughtered Calf Inn as in the live game** ([#437](https://github.com/Mateleo/blizzless-extended/issues/437)). She shoots an arrow a second from where she stands, and runs clear across the room when several Risen close in or one is upon her, a little faster than you do. She keeps at it until the last Risen is dead instead of walking back to the counter in between. Her arrows barely hurt them, as in the live game: killing them is up to you.
 - **The dying guard on Cathedral Level 1 really crawls** ([#363](https://github.com/Mateleo/blizzless-extended/issues/363)). He played his crawl without moving. He now lies still until you come near, drags himself a few steps towards you while he speaks, and dies where he got to.
@@ -66,6 +68,15 @@ New changes go under a new version at the top. Once a version is tagged, it gets
 
 - **Big monsters fight beside you instead of standing inside you** ([#522](https://github.com/Mateleo/blizzless-extended/issues/522)). Since 2.7.0 a Savage Beast and other large monsters walked into your hero before striking, so it looked as if you had mounted a horse. They now stop at your side, within reach of their blow.
 - **Lacuni leap down from the cliffs** ([#515](https://github.com/Mateleo/blizzless-extended/issues/515)). The Huntresses on the cliffs of the Sundered Canyon stayed up there for good. They now wait until you walk below, then jump down next to you and attack, as in the live game. The ones on the ledges of Act III's ice caves do the same.
+
+### Life regeneration
+
+- **Life per Second on your gear heals you.** The character sheet showed it, but your life never went up from it (#511). It heals quietly, without green numbers.
+- **Paragon points in Life per Second and Life on Hit work.** They gave nothing. Each point now gives what the game says, 214.57 Life per Second and 160.93 Life on Hit at level 70 (#511).
+- **Standing near a monk with Mantra of Healing no longer spoils your healing.** Once you walked away, none of your life regeneration worked for the rest of the game. The mantra also heals for the amount in its tooltip (#511).
+- **Brooding, Vigilant and Inspiring Presence give what their tooltips say** (#511), and War Cry now strengthens your allies instead of counting twice for you.
+- The character sheet no longer shows a little Life per Second on a hero who has none (#511).
+- **Healing over time and resource regeneration keep their pace when the server is busy.** They could stop for several seconds and then come back all at once.
 
 ### Server
 
