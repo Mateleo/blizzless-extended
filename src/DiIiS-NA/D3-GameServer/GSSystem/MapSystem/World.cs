@@ -286,6 +286,13 @@ namespace DiIiS_NA.GameServer.GSSystem.MapSystem
 			if (!_walkers.Contains(walker)) _walkers.Add(walker);
 		}
 
+		// First thing in an update: everyone who walks is where the clock says.
+		internal void CatchUpWalkers()
+		{
+			foreach (var walker in _walkers.ToArray())
+				if (walker.Actor.World == this) walker.CatchUp();
+		}
+
 		private void UpdateWalkers(int tickCounter)
 		{
 			foreach (var walker in _walkers.ToArray())

@@ -67,7 +67,7 @@ internal static class MovementScenarioChecks
         var ok = Scenarios.Expect(s.WaitUntil(() => escort.IsRevealedToPlayer(player), Soon), "the escort joins in the Cathedral");
         var farthest = 0f;
         var offMesh = 0;
-        var walked = Task.Run(() => CampaignNavigation.Approach(s, s.Bot0, goal, 3f));
+        var walked = Task.Run(() => RunTo(s, goal));
         while (!walked.IsCompleted)
         {
             Thread.Sleep(100);
@@ -76,11 +76,34 @@ internal static class MovementScenarioChecks
         }
         ok &= Scenarios.Expect(walked.Result, $"the hero walks the winding way ({MovementHelpers.GetDistance(player.Position, goal):0.0} units left)");
         var joined = s.WaitUntil(() => MovementHelpers.GetDistance(player.Position, escort.Position) is > 1.5f and < 9f && !escort.Walking, Soon);
-        ok &= Scenarios.Expect(joined && farthest < 40f && offMesh == 0,
+        ok &= Scenarios.Expect(joined && farthest < 20f && offMesh == 0,
             $"the escort keeps up: at most {farthest:0.0} units behind, off the navmesh {offMesh} times, " +
             $"{MovementHelpers.GetDistance(player.Position, escort.Position):0.0} units from the hero at the end");
         lock (s.Game.UpdateLock) player.DestroyFollower(ActorSno._leah);
         return ok;
+    }
+
+    // Along the navmesh at the hero's own running speed. The campaign walk steps a cell per server update, faster than any
+    // hero runs, and no escort could keep up with it.
+    static bool RunTo(Session s, Vector3D goal)
+    {
+        var player = s.Bot0.Player;
+        var speed = player.Attributes[GameAttributes.Running_Rate_Total] * 60f;
+        var at = new Vector3D(player.Position);
+        foreach (var corner in MovementHelpers.WalkablePath(player.World, at, goal))
+        {
+            var (from, length) = (at, MovementHelpers.GetDistance(at, corner));
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            for (var t = 0f; t < 1f;)
+            {
+                Thread.Sleep(50);
+                t = length < 0.1f ? 1f : MathF.Min(1f, (float)clock.Elapsed.TotalSeconds * speed / length);
+                s.Bot0.MoveTo(MovementHelpers.OnGround(player.World,
+                    new Vector3D(from.X + (corner.X - from.X) * t, from.Y + (corner.Y - from.Y) * t, from.Z + (corner.Z - from.Z) * t)));
+            }
+            at = corner;
+        }
+        return s.WaitUntil(() => MovementHelpers.GetDistance(player.Position, goal) < 3f, Soon);
     }
 
     // A Risen behind a wall walks round it to the hero and strikes; it does not stand facing the wall.

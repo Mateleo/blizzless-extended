@@ -105,8 +105,8 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Movement
 			_bestAt = _actor.World?.Game.TickCounter ?? 0;
 			End = WalkEnd.None;
 			// Moved by something else since the last walk: the old leg is no longer where the client draws it.
-			if (_placed != null && !ReferenceEquals(_actor.Position, _placed)) _inLeg = false;
-			_placed = null;
+			if (!ReferenceEquals(_actor.Position, _placed)) _inLeg = false;
+			_placed = _actor.Position;
 		}
 
 		void Kick()
@@ -157,7 +157,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Movement
 			if (!_active) return;
 			var world = _actor.World;
 			if (world == null || _actor.Dead && !Scripted) { Halt(); return; }
-			if (_placed != null && !ReferenceEquals(_actor.Position, _placed)) { Halt(); return; }
+			if (!ReferenceEquals(_actor.Position, _placed)) { Halt(); return; }
 			Advance(tick);
 			if (tick < _holdUntil) return;
 
@@ -257,6 +257,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Movement
 			_legStart = tick;
 			_legSpeed = speed;
 			_inLeg = true;
+			_placed = _actor.Position;
 			_actor.CurrentDestination = _goal;
 			_actor.SetFacingRotation(angle);
 			var animation = _animation >= 0 ? _animation : Gait(_actor, speed);
@@ -290,12 +291,21 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Movement
 			});
 		}
 
+		// Puts the actor where the client draws it at the game's current tick. Whoever reads its position before this update's
+		// walks would otherwise send a place it has already left.
+		public void CatchUp()
+		{
+			if (_active && _actor.World != null) Advance(_actor.World.Game.TickCounter);
+		}
+
 		float LegLeft(int tick) =>
 			Math.Max(0f, MovementHelpers.GetDistance(_legFrom, _legTo) - _legSpeed * (tick - _legStart));
 
 		void Advance(int tick)
 		{
 			if (!_inLeg) return;
+			// Put somewhere else since (beside a hero who teleported, say): the old leg must not pull it back.
+			if (!ReferenceEquals(_actor.Position, _placed)) { Halt(); return; }
 			var length = MovementHelpers.GetDistance(_legFrom, _legTo);
 			var walked = _legSpeed * (tick - _legStart);
 			Place(walked >= length || length < 0.001f ? new Vector3D(_legTo) : Along(_legFrom, _legTo, walked / length));

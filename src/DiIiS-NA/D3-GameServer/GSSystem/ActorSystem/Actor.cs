@@ -397,6 +397,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 						var spot = Movement.MovementHelpers.Beside(World, position, angleOffset: slot * 2.1f);
 						Movement.MovementEvents.Note(companion, companion.Position, spot, Movement.MoveCause.WithHero);
 						foreach (var other in World.Players.Values) companion.Unreveal(other);
+						companion._locomotor?.Halt();
 						companion.Position = spot;
 						companion.CurrentDestination = spot;
 						companion.RefreshRevealState();
@@ -427,6 +428,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 						else
 						{
 							Movement.MovementEvents.Note(minion, minion.Position, position, Movement.MoveCause.WithHero);
+							minion._locomotor?.Halt();
 							minion.Position = position;
 							minion.CurrentDestination = position;
 						}
@@ -957,6 +959,9 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 				uint objId = player.NewDynamicID(GlobalID, this is Player thisPlayer && (!thisPlayer.IsInPvPWorld || this == player) ? thisPlayer.PlayerIndex : -1);
 
 				player.RevealedObjects.TryAdd(GlobalID, objId);
+
+				// Nobody saw it, so its walk may have stood still: show it where it is by now.
+				_locomotor?.CatchUp();
 
 				var gbIdBank = new int[AffixList.Count];
 				int i = 0;

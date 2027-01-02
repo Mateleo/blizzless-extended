@@ -479,7 +479,12 @@ internal static class CompanionMotionChecks
                 if (worldSno == WorldSno.trout_town)
                 {
                     var far = MovementHelpers.OnGround(world, new Vector3D(2845f, 2935f, 24f));
-                    lock (s.Game.UpdateLock) player.Teleport(far);
+                    lock (s.Game.UpdateLock)
+                    {
+                        // In the middle of a walk, whose rest must not pull it back from the hero's side.
+                        hireling.Locomotor.Go(start);
+                        player.Teleport(far);
+                    }
                     ok &= Expect(s.WaitUntil(() => hireling.IsRevealedToPlayer(player), Soon), $"Part E ({label}): hireling revealed after teleport");
                     var farDist = MovementHelpers.GetDistance(hireling.Position, player.Position);
                     ok &= Expect(farDist > 1.5f && farDist < 10f && MovementHelpers.IsWalkable(world, hireling.Position),

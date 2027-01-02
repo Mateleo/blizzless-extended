@@ -28,6 +28,8 @@ public static class MovementAudit
 {
     const int DesyncLagTicks = 30;
     public const float ClientWarp = 15f, SnapSlack = 2.5f, View = 60f, DesyncSlack = 4f, WarpFrom = 5f;
+    // Units a tick: how far an actor may have walked while it was not shown.
+    const float FastestWalk = 0.5f;
     const long NoteMs = 1500;
     public static readonly string[] Failing = ["snap", "long-leg", "through-wall", "off-navmesh", "desync", "escort-warp"];
 
@@ -38,7 +40,7 @@ public static class MovementAudit
     }
 
     static readonly ConcurrentDictionary<uint, (long Ms, MoveCause Cause)> Notes = new();
-    static readonly ConcurrentDictionary<uint, (long Ms, Vector3D At)> Gone = new();
+    static readonly ConcurrentDictionary<uint, (long Ms, long Tick, Vector3D At)> Gone = new();
     static readonly ConcurrentQueue<Violation> Found = new();
     static readonly ConcurrentDictionary<string, byte> Keys = new();
     static long _seq;
@@ -166,14 +168,14 @@ public static class MovementAudit
                 track.Stand(at, tick);
                 tracks[known.ActorID] = track;
                 if (Gone.TryRemove(actor.GlobalID, out var gone) && now - gone.Ms <= NoteMs && !Noted(actor, now) &&
-                    Distance(gone.At, at) > SnapSlack && player.World == actor.World && Distance(player.Position, gone.At) < View)
+                    Distance(gone.At, at) > SnapSlack + FastestWalk * Math.Max(0, tick - gone.Tick) && player.World == actor.World && Distance(player.Position, gone.At) < View)
                     Report("snap", actor, at, string.Create(CultureInfo.InvariantCulture,
                         $"revealed again {Distance(gone.At, at):0.#} units from where it went, ({gone.At.X:0.#}, {gone.At.Y:0.#})"));
                 return;
             }
             case ACDDestroyActorMessage destroyed:
                 if (tracks.Remove(destroyed.ActorId, out var last))
-                    Gone[last.Actor.GlobalID] = (now, last.At(tick));
+                    Gone[last.Actor.GlobalID] = (now, tick, last.At(tick));
                 return;
             case ACDTranslateNormalMessage normal when normal.Position != null:
             {
@@ -235,7 +237,7 @@ public static class MovementAudit
         var drawn = track.At(current);
         if (Distance(server, drawn) > DesyncSlack)
             Report("desync", actor, drawn, string.Create(CultureInfo.InvariantCulture,
-                $"server at ({server.X:0.#}, {server.Y:0.#}), {Distance(server, drawn):0.#} units from the client's"));
+                $"server at ({server.X:0.#}, {server.Y:0.#}), {Distance(server, drawn):0.#} units from the client's, read {current - tick} ticks after it was sent"));
     }
 
     static void Snap(Track track, Vector3D to, Vector3D drawn, long now, long tick, string how)

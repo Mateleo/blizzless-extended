@@ -549,6 +549,8 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 					else if (!Paused && !SoftPaused)
 					{
 						ApplyReloadedMods();
+						foreach (var pair in _worlds)
+							if (pair.Value.HasPlayersIn) pair.Value.CatchUpWalkers();
 						while (_tickActions.TryDequeue(out var tickAction))
 						{
 							if (!Working) break;
