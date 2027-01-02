@@ -4284,6 +4284,8 @@ public class Player : Actor, IMessageConsumer, IUpdateable
 
     public bool BetweenWorlds = false;
 
+    public int WorldEntries { get; private set; }
+
     public override void BeforeChangeWorld()
     {
         Trade?.Cancel(this);
@@ -4329,6 +4331,7 @@ public class Player : Actor, IMessageConsumer, IUpdateable
 
     public override void AfterChangeWorld()
     {
+        WorldEntries++;
         Inventory.Reveal(this);
 
         foreach (var buff in AllBuffs)

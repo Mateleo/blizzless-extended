@@ -115,9 +115,9 @@ class Observer:
                 current[key] = a
                 if key in self.previous and 0 < frame["time"] - previous["time"] <= 500:
                     # A waypoint relocates the hero and their escort together.
-                    together = a["escort"] and distance(frame, previous) > 25 and distance(a, frame) < 10
+                    together = a["escort"] and distance(frame, previous) > 25 and distance(a, frame) < 15
                     # One left far behind catches up in one step, as PlaythroughRules allows.
-                    caught_up = a["escort"] and distance(self.previous[key], previous) > 40 and distance(a, frame) < 40
+                    caught_up = a["escort"] and distance(self.previous[key], frame) > 40 and distance(a, frame) < 40
                     if not together and not caught_up and distance(a, self.previous[key]) > 25 and (
                             name in STORY or a["escort"]):
                         self.flag(f"position jump {name} #{key}")

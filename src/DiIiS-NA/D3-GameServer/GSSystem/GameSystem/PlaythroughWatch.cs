@@ -291,7 +291,7 @@ public static class PlaythroughWatch
         return new()
         {
             Ms = Now, Quest = game.CurrentQuest, Step = game.CurrentStep,
-            Heroes = heroes.Select(h => new Rules.Hero(h.GlobalID, h.World.SNO.ToString(), Spot(h.Position))).ToList(),
+            Heroes = heroes.Select(h => new Rules.Hero(h.GlobalID, h.World.SNO.ToString(), Spot(h.Position), h.WorldEntries)).ToList(),
             Actors = actors, Objectives = objectives, Speakers = speakers, Markers = markers,
             Waypoints = Waypoints(game, state, heroes), Shots = shots,
         };
