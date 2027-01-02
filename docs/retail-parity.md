@@ -101,6 +101,7 @@ The [playthrough detectors](../tests/HeadlessPlay/README.md#playthrough-detector
   `Primary_Damage_Attribute` and `Crit_Percent_Cap` (`followersheet`). The last follower comes back with the hero (`followerreturn`).
 - **Red bars** (`QuestMeterMessage`) show on a step with a `Step<id>Meter` text. `annMeter` is an actor whose life fills the bar,
   0 included; -1 takes `flMeter` (`sideevents`).
+- **Heard topics** (`TalkMenuGossip`) are kept per hero across games: no asterisk and a grey row for them. Quest talks are not kept, so a replayed story still plays them on the click (`heardtopics`).
 - **Opening animations** play whole: the Jar of Souls' lasts its 60 seconds.
 - **Boss doors:** `BossEncounterMessage` is for a party. A hero alone goes straight in (`belialportal`, `bossdoorparty`).
 - **Shots** leave from `SingleProjectileSkill.SetProjectile`'s height, and nobody but a boss shoots where a wall is in the way

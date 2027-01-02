@@ -93,6 +93,7 @@ public static class Scenarios
         ["banter"] = BanterChecks.Run,
         ["followerlines"] = FollowerLineChecks.Run,
         ["townlists"] = TownListChecks.Run,
+        ["heardtopics"] = HeardTopicChecks.Run,
         ["tyraeltopics"] = TownListChecks.Tyrael,
         ["walkpull"] = VortexWalkChecks.Run,
         ["login"] = Login.Run,

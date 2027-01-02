@@ -40,9 +40,15 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Interactions
 
 		public int PlaysFor(Player player) => player != null && _plays.TryGetValue(player.HeroKey, out var plays) ? plays : 0;
 
-		public bool IsReadBy(Player player) => PlaysFor(player) > 0;
+		private bool IsSavedTopic => Conversation?.ConversationType == DiIiS_NA.Core.MPQ.FileFormats.ConversationTypes.TalkMenuGossip;
 
-		public void MarkAsRead(Player player) => _plays.AddOrUpdate(player.HeroKey, 1, (_, plays) => plays + 1);
+		public bool IsReadBy(Player player) => PlaysFor(player) > 0 || player != null && IsSavedTopic && player.HasHeardTopic(ConversationSNO);
+
+		public void MarkAsRead(Player player)
+		{
+			_plays.AddOrUpdate(player.HeroKey, 1, (_, plays) => plays + 1);
+			if (IsSavedTopic) player.HearTopic(ConversationSNO);
+		}
 
 		// The row of a quest step that is over: grey, also for a hero who joined after it.
 		private bool IsFinishedQuestRow(InteractiveNPC npc) => FromList && npc.ImportantConversationSNO != ConversationSNO &&

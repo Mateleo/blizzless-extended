@@ -152,6 +152,7 @@ internal static class TownListChecks
         using var s = Start(o, 3000, -1, -1);
         var bot = s.Bot0;
         var ok = true;
+        var heardNewCause = false;
         foreach (var (world, npcs, turnIn) in Hubs)
         {
             Enter(s, world);
@@ -166,8 +167,12 @@ internal static class TownListChecks
             var (menu, said, _) = Click(s, bot, tyrael);
             ok &= Scenarios.Expect(menu == null && said?.PlayLineParams.SNOConversation == Bounties, $"{where}: Tyrael speaks of the bounties first ({Describe(menu)}, {said?.PlayLineParams.SNOConversation})");
             bot.Player.Conversations.Stop(Bounties);
-            ok &= Topics(s, tyrael, where, Bounties, HoradrimReborn, NewCause);
+            // What "A New Cause" leads to waits until the hero has heard it, in this hub or an earlier one (#516).
+            ok &= heardNewCause
+                ? Topics(s, tyrael, $"{where}, \"A New Cause\" heard in an earlier hub", Bounties, HoradrimReborn, NewCause, Kadala, KeepingWatch)
+                : Topics(s, tyrael, where, Bounties, HoradrimReborn, NewCause);
             Choose(s, tyrael, NewCause);
+            heardNewCause = true;
             ok &= Topics(s, tyrael, $"{where}, after \"A New Cause\"", Bounties, HoradrimReborn, NewCause, Kadala, KeepingWatch);
 
             var line = Choose(s, tyrael, HoradrimReborn, stop: false);

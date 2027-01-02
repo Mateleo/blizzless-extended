@@ -179,6 +179,7 @@ recordings.
 | `act1conv` | 2 | New Tristram's barks, menus and icons per hero |
 | `speakers` | 1 | Story speaker aliases, inert voiceover stand-ins, chained cleanup, and `QuestRange`-gated line suppression |
 | `townlists` | 1 | Vendors' callouts and greetings in every town; the freed Iron Wolves |
+| `heardtopics` | 2 | A topic heard in one game keeps its row grey and its NPC without the blue asterisk in the hero's next game, and only for that hero |
 | `tyraeltopics` | 1 | Tyrael's topics in Pandemonium and the hubs |
 | `banter` | 1 | Camp fire and hub talks |
 | `healers` | 1 | Every town's healer heals and speaks on each click |

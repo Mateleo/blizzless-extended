@@ -4,6 +4,7 @@
 
 The work comes in these versions:
 
+- **[Patch 2.7.1](#patch-271)**: the blue asterisks over NPCs stay gone for topics you have heard.
 - **[Patch 2.7.0](#patch-270)**: ordinary monsters hit as hard as the game's data says instead of up to four times that, blows and arrows only hit what they can reach, and Adventure Mode is off unless you turn it on.
 - **[Patch 2.6.1](#patch-261)**: the README's steps for playing with friends let everyone sign in, not only the player on the server's own machine.
 - **[Patch 2.6.0](#patch-260)**: monsters, elites, followers and pets fight with the game data's damage and health, the Necromancer's skills do what they say, Primal Ancient items drop, Act I plays closer to the live game, and a faster server: saves and bad connections no longer freeze the game, and it starts quicker on about half the memory.
@@ -33,6 +34,16 @@ The work comes in these versions:
 For the highlights, see the [README](README.md#-whats-new). Numbers like (#80) are [issues](https://github.com/Mateleo/blizzless-extended/issues). Downloads are on the [releases page](https://github.com/Mateleo/blizzless-extended/releases).
 
 New changes go under a new version at the top. Once a version is tagged, it gets a date.
+
+---
+
+# Patch 2.7.1
+
+*Not released yet*
+
+### Conversations
+
+- **Topics you have heard stay heard** ([#516](https://github.com/Mateleo/blizzless-extended/issues/516)). The blue asterisk over an NPC, and the new look of a topic in their menu, came back in every new game. Each hero now keeps the topics they have listened to, so the asterisks left are the ones with something new for that hero. Topics heard before this patch show as new once more.
 
 ---
 
