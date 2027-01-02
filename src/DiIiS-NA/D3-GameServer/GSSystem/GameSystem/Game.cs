@@ -1302,10 +1302,12 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 			QuestManager.BeginAct();
 			foreach (var plr in Players)
 			{
+				// Without OnJoin a campaign client plays the act's cinematic (Cain's funeral for Act II) and queues the
+				// PlayCutscene(0) map after it (0x1405bcf60).
 				plr.Key.SendMessage(new ActTransitionMessage
 				{
 					Act = act,
-					OnJoin = true,
+					OnJoin = act >= 3000,
 				});
 
 				plr.Value.UpdateHeroState();
