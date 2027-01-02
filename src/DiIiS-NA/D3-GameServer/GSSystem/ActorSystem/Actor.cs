@@ -1453,10 +1453,11 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 		}
 
 		// A marker's own size goes before the size its actor type has.
-		protected void ReadTriggerVolume()
+		protected void ReadTriggerVolume(bool markerShape = false)
 		{
 			var actorTags = ActorData.TagMap;
 			_isBoxTrigger = actorTags.ContainsKey(ActorKeys.TriggerShape) && actorTags[ActorKeys.TriggerShape] == 1;
+			if (markerShape && Tags.ContainsKey(MarkerKeys.TriggerShape)) _isBoxTrigger = Tags[MarkerKeys.TriggerShape] == 1;
 			_triggerDistance = Size(MarkerKeys.TriggerDistance, ActorKeys.TriggerDistance);
 			_triggerBoxX = Size(MarkerKeys.TriggerBoxX, ActorKeys.TriggerBoxX);
 			_triggerBoxY = Size(MarkerKeys.TriggerBoxY, ActorKeys.TriggerBoxY);

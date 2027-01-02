@@ -64,6 +64,7 @@ New changes go under a new version at the top. Once a version is tagged, it gets
 ### Monsters
 
 - **Big monsters fight beside you instead of standing inside you** ([#522](https://github.com/Mateleo/blizzless-extended/issues/522)). Since 2.7.0 a Savage Beast and other large monsters walked into your hero before striking, so it looked as if you had mounted a horse. They now stop at your side, within reach of their blow.
+- **Lacuni leap down from the cliffs** ([#515](https://github.com/Mateleo/blizzless-extended/issues/515)). The Huntresses on the cliffs of the Sundered Canyon stayed up there for good. They now wait until you walk below, then jump down next to you and attack, as in the live game. The ones on the ledges of Act III's ice caves do the same.
 
 ### Server
 

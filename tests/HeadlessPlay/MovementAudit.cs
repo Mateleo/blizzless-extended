@@ -235,12 +235,25 @@ public static class MovementAudit
                 }
                 return;
             case ACDTranslateArcMessage arc:
-                if (tracks.TryGetValue((uint)arc.ActorId, out var arcing)) arcing.Unknown = true;
+                if (tracks.TryGetValue((uint)arc.ActorId, out var arcing))
+                {
+                    // Where it comes down is where its next walk starts.
+                    arcing.Stand(Land(arc, out _), tick);
+                    arcing.Unknown = true;
+                }
                 return;
             case ACDTranslateFixedMessage fixedMove:
                 if (tracks.TryGetValue((uint)fixedMove.ActorId, out var pushed)) pushed.Unknown = true;
                 return;
         }
+    }
+
+    // A throw under the message's gravity until it falls to the destination's height.
+    public static Vector3D Land(ACDTranslateArcMessage arc, out float ticks)
+    {
+        float v = arc.Velocity.Z, g = arc.Gravity;
+        ticks = g >= 0f ? 0f : (-v - MathF.Sqrt(MathF.Max(0f, v * v - 2f * g * (arc.Start.Z - arc.DestinationZ)))) / g;
+        return new Vector3D(arc.Start.X + arc.Velocity.X * ticks, arc.Start.Y + arc.Velocity.Y * ticks, arc.DestinationZ);
     }
 
     // The server's position is read when the bot decodes the walk, some ticks after it was sent: compare it with where

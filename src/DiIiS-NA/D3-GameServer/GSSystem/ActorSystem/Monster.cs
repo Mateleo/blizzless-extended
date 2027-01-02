@@ -66,6 +66,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 		protected virtual float WeaponDamageMultiplier => 1f;
 		protected virtual float HealthMultiplier => 1f;
 		public Vector3D BasePoint { get; set; }
+		public CliffAmbush Ambush { get; }
 
 		public ActorSno[] SnoSummons => (Monster.Target as MonsterFF)?.SNOSummonActor?.Select(x => (ActorSno)x).ToArray() ?? Array.Empty<ActorSno>();
 
@@ -88,6 +89,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 				WalkSpeed = ((MonsterFF)Monster.Target).AttributeModifiers[129];
 
 			Brain = new MonsterBrain(this);
+			Ambush = CliffAmbush.For(this);
 			Attributes[GameAttributes.Attacks_Per_Second] = GameModsConfig.Instance.Monster.AttacksPerSecond;
 
 			UpdateStats();
@@ -173,7 +175,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 				return;
 			if (World == null)
 				return;
-			Brain.Update(tickCounter);
+			if (Ambush?.Update(tickCounter) != true) Brain.Update(tickCounter);
 
 			if (SNO == ActorSno._diablo && World.Game.QuestProgress is QuestSystem.ActIV act)
 				act.CheckBanishment(this);
@@ -248,6 +250,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 				return false;
 
 			UpdatePartyScaling(player.World.Game.Players.Count);
+			Ambush?.Revealed(player);
 			var rareNames = CreateRareNamesMessage(player);
 			if (rareNames != null)
 				player.InGameClient.SendMessage(rareNames);
