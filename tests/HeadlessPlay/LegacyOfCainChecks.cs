@@ -55,6 +55,7 @@ internal static class LegacyOfCainChecks
         ok &= WaypointAndGate(o);
         ok &= CathedralEntrance(o);
         ok &= HutObjectives(o);
+        ok &= HutSearchedByTheTables(o);
         ok &= HutCheckpoint(o);
         ok &= LeahAtTheHole(o);
         ok &= HutWall(o);
@@ -195,6 +196,24 @@ internal static class LegacyOfCainChecks
         return ok & Scenarios.Expect(s.WaitUntil(() => s.Bot0.Client.MessagesAfter(mark).OfType<PlayConvLineMessage>()
                 .Any(m => m.PlayLineParams.SNOConversation == 167051), TimeSpan.FromSeconds(1)),
             "and Leah calls out the hidden cellar at once");
+    }
+
+    // #442: a hero who fights among the hut's tables, a few steps past the hole, has searched it too: the data's
+    // Trigger_AdriaHut covers the hut, not only the ground by the hole.
+    static bool HutSearchedByTheTables(Options o)
+    {
+        using var s = Load(o, 39);
+        var town = s.Game.GetWorld(WorldSno.trout_town);
+        var hole = town.GetActorsBySNO(ActorSno._g_portal_square_blue_cellar).First();
+        ClearMonsters(s, hole);
+        var tables = new Vector3D(hole.Position.X - 15f, hole.Position.Y + 2f, hole.Position.Z);
+        var mark = s.Bot0.Client.MarkInbox();
+        lock (s.Game.UpdateLock) s.Bot0.Player.Teleport(tables);
+        var ok = Scenarios.Expect(s.WaitUntil(() => s.Game.CurrentStep == 41, TimeSpan.FromSeconds(8)),
+            $"by the tables, {MovementHelpers.GetDistance(tables, hole.Position):0} units from the hole, the hut is searched (step {s.Game.CurrentStep})");
+        return ok & Scenarios.Expect(s.WaitUntil(() => s.Bot0.Client.MessagesAfter(mark).OfType<PlayConvLineMessage>()
+                .Any(m => m.PlayLineParams.SNOConversation == 167051), TimeSpan.FromSeconds(3)),
+            "and Leah calls out the hidden cellar");
     }
 
     // #440: the checkpoint's own circle (25 units) reaches as far as the objective's, and every hero gets it.
