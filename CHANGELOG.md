@@ -54,6 +54,10 @@ New changes go under a new version at the top. Once a version is tagged, it gets
 
 - **Big monsters fight beside you instead of standing inside you** ([#522](https://github.com/Mateleo/blizzless-extended/issues/522)). Since 2.7.0 a Savage Beast and other large monsters walked into your hero before striking, so it looked as if you had mounted a horse. They now stop at your side, within reach of their blow.
 
+### Server
+
+- **Less network traffic in every game.** The server told each hero 60 times a second that six skills it does not use had no charges. That was about a fifth of everything it sent to a player.
+
 ---
 
 # Patch 2.7.0
