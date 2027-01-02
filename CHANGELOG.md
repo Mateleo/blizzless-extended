@@ -46,6 +46,7 @@ New changes go under a new version at the top. Once a version is tagged, it gets
 - **The cinematic at the end of an act plays again** ([#514](https://github.com/Mateleo/blizzless-extended/issues/514)). Leaving Act I for Caldeum shows Cain's funeral before the Act II map, as in the live game, and the end of Acts II, III and IV shows the Black Soulstone, Heaven's gate and the Reaper of Souls opening before their maps. Before, only the map played. Everyone in the party sees it; a hero who joins afterwards does not.
 - **Adria's hut is searched as soon as you step in** ([#442](https://github.com/Mateleo/blizzless-extended/issues/442)). The objective waited until you stood right by the hole in the floor, so you could fight through the hut, break its furniture and still not hear Leah's "Look, a hidden cellar! Follow me!". It now ends at the doorway, as in the live game.
 
+- **Deckard Cain's first scene with the Skeleton King plays like the live game** ([#444](https://github.com/Mateleo/blizzless-extended/issues/444)). Cain trips as he runs from the breaking ledge, slides on and gets up instead of stumbling on the spot and snapping sideways. He backs away from the king and comes forward again as the guards rise.
 - **The gate to a boss is marked** ([#444](https://github.com/Mateleo/blizzless-extended/issues/444)). When your objective lies behind a boss gate, as with Cain, the Skeleton King or Maghda, the gate has its pulsing ring and its icon on the minimap, in every act.
 
 ### Walking
