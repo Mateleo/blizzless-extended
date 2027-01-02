@@ -2,6 +2,7 @@
 using DiIiS_NA.Core.Logging;
 using DiIiS_NA.D3_GameServer.Core.Types.SNO;
 using DiIiS_NA.GameServer.Core.Types.Math;
+using DiIiS_NA.GameServer.Core.Types.TagMap;
 using DiIiS_NA.GameServer.GSSystem.ActorSystem;
 using DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations;
 using DiIiS_NA.GameServer.GSSystem.GameSystem;
@@ -190,10 +191,13 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 			ListenForLine(conversations, 0, new QuestEvents.Advance());
 		}
 
-		protected void OfferQuestTalk(ActorSno speaker, QuestEvent finish, params int[] conversations)
+		// A speaker who follows the party stops and waits to be spoken to, as in retail; the one who waits is returned. Nobody can click
+		// an escort: the 2.8.0 client (FUN_1407d7840) wants Is_NPC, and nobody with a Pet_Owner or NPC_Is_Escorting (#513).
+		protected InteractiveNPC OfferQuestTalk(ActorSno speaker, QuestEvent finish, params int[] conversations)
 		{
 			Talk = (speaker, conversations[0]);
 			ListenForLine(conversations, 0, finish);
+			return FollowerWaits(speaker, speaker);
 		}
 
 		// For a talk offered in the middle of a step: its speaker and the markers only look again when a step begins.
@@ -506,14 +510,18 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 			Follow(leader, world, to, place);
 		}
 
-		// For a companion who stops following and stays behind: an NPC takes the escort's place, a step away from the hero
-		// it may have arrived on.
+		// For a companion who stops following and stays behind: an NPC takes the escort's place, a step away if it arrived on a hero.
 		protected InteractiveNPC FollowerWaits(ActorSno sno, ActorSno waiting)
 		{
 			if (Follower(sno) is not { World: { } world } escort) return null;
-			var place = PowerSystem.Implementations.MonsterAffixHelpers.WalkableNear(world, escort.Position, 5f, 8f);
+			var place = world.Players.Values.Any(hero => PowerSystem.PowerMath.Distance2D(hero.Position, escort.Position) < 3f)
+				? PowerSystem.Implementations.MonsterAffixHelpers.WalkableNear(world, escort.Position, 5f, 8f)
+				: escort.Position;
+			var npc = ActorFactory.Create(world, waiting, new TagMap());
+			npc.RotationW = escort.RotationW;
+			npc.RotationAxis = escort.RotationAxis;
 			DestroyFollower(sno);
-			return world.SpawnMonster(waiting, place) as InteractiveNPC;
+			return world.SpawnMonster(npc, place) as InteractiveNPC;
 		}
 
 		protected static void RevealStartsHidden(World world, ActorSno sno)
@@ -560,19 +568,22 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 		}
 
 		// An escort's line, once they are there and nobody else is talking to the hero.
-		protected void EscortSays(ActorSno who, int conversation, float delay = 1f)
+		protected void EscortSays(ActorSno who, int conversation, float delay = 1f) =>
+			SaysWhenQuiet(() => Follower(who), conversation, delay, () => Companion == who);
+
+		protected void SaysWhenQuiet(Func<Actor> who, int conversation, float delay = 1f, Func<bool> staysOn = null)
 		{
 			var (quest, step) = (Game.CurrentQuest, Game.CurrentStep);
-			bool GoesOn() => Companion == who || Game.CurrentQuest == quest && Game.CurrentStep == step;
+			bool GoesOn() => staysOn?.Invoke() == true || Game.CurrentQuest == quest && Game.CurrentStep == step;
 			Game.Play(new SceneScript(null, GoesOn)
 				.Wait(delay)
-				.WaitUntil(() => Follower(who) is { World: { } world } escort && world.Players.Values.Any(escort.IsRevealedToPlayer) &&
+				.WaitUntil(() => who() is { World: { } world } speaker && world.Players.Values.Any(speaker.IsRevealedToPlayer) &&
 					!world.Players.Values.Any(hero => hero.Conversations.ConversationRunning()))
 				.Then(() =>
 				{
-					var escort = Follower(who);
-					foreach (var hero in escort.World.Players.Values)
-						hero.Conversations.StartConversation(conversation, escort, requirePresentSpeakers: true);
+					var speaker = who();
+					foreach (var hero in speaker.World.Players.Values)
+						hero.Conversations.StartConversation(conversation, speaker, requirePresentSpeakers: true);
 				}));
 		}
 

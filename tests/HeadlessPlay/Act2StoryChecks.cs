@@ -89,22 +89,32 @@ internal static class Act2StoryChecks
         return ok & Expect(left.Count == 0, $"80322/102: and nobody is left standing at the camp ({left.Count} at {camp})");
     }
 
+    // Retail (3:31:20): at the bridge she "is no longer following you" and stands there to be clicked.
     static bool EirenasStory(Options o)
     {
         using var s = Start(o, 100, 80322, 106);
         var world = s.Game.GetWorld(WorldSno.caout_town);
+        List<Actor> Eirenas() => world.GetActorsBySNO(ActorSno._enchantressnpc).Where(a => Shown(a) && a.IsRevealedToPlayer(s.Bot0.Player)).ToList();
         Go(s, world, world.GetActorsBySNO(ActorSno._caout_mine_rope_short).First().Position);
+        s.WaitUntil(() => Eirenas().Count == 1, Soon);
+        s.WaitUntil(() => false, Moment);
+        var escort = Eirenas().FirstOrDefault();
+        var ok = Expect(Eirenas().Count == 1 && ClientClick.Refusal(s.Bot0, escort) != null, $"80322/106: the client can't click her while she follows ({Eirenas().Count})");
+        var left = escort == null ? null : new Vector3D(escort.Position);
         Advance(s, 80322, 117);
-        s.WaitUntil(() => Escorts(s, ActorSno._enchantressnpc).Count == 1, Soon);
-        var ok = Heard(s, 198579, "80322/117");
-        var eirena = Escorts(s, ActorSno._enchantressnpc).FirstOrDefault();
-        ok &= Expect(eirena != null && s.WaitUntil(() => eirena.OffersTalk(145343), Soon) && !eirena.OffersTalk(86196), "80322/117: she offers her story (145343), not 86196");
-        if (!ok) return false;
+        ok &= Heard(s, 198579, "80322/117");
+        var eirena = Eirenas().FirstOrDefault();
+        var refusal = eirena == null ? "nobody is there" : ClientClick.Refusal(s.Bot0, eirena);
+        ok &= Expect(Eirenas().Count == 1 && refusal == null, $"80322/117: the client lets the hero click her ({refusal ?? "it does"})");
+        if (eirena == null) return false;
+        ok &= Expect(left != null && PowerMath.Distance2D(left, eirena.Position) < 10f, $"80322/117: she stays where she was ({left} -> {eirena.Position})");
+        ok &= Expect(s.Bot0.Player.CountFollowers(ActorSno._enchantressnpc) == 0, "80322/117: she follows no longer");
         Go(s, world, eirena.Position);
         s.Bot0.Use(-1, eirena);
-        ok &= Expect(s.WaitUntil(() => s.Bot0.Player.Conversations.IsOpen(145343), Soon), "80322/117: a click starts it");
+        ok &= Expect(s.WaitUntil(() => s.Bot0.Player.Conversations.IsOpen(145343), Soon), "80322/117: a click starts her story (145343)");
         Skip(s, 145343);
-        return ok & Expect(s.WaitUntil(() => !At(s, 80322, 117), Soon), $"80322/117: its end ends the step ({Step(s)})");
+        ok &= Expect(s.WaitUntil(() => !At(s, 80322, 117), Soon), $"80322/117: its end ends the step ({Step(s)})");
+        return ok & Expect(s.WaitUntil(() => Eirenas().Count == 0, Soon), $"{Step(s)}: and she is gone from the bridge ({Eirenas().Count})");
     }
 
     static bool Maghda(Options o)

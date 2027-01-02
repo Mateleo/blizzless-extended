@@ -184,9 +184,9 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				NextStep = 10,
 				OnAdvance = new Action(() => {
 					AddUniqueFollower(Game.GetWorld(WorldSno.caout_town), ActorSno._enchantressnpc);
+					_eirenaAtTheBridge = OfferQuestTalk(ActorSno._enchantressnpc, new Advance(), 145343);
 					// "I think it is time for you to know my true tale."
-					EscortSays(ActorSno._enchantressnpc, 198579);
-					OfferQuestTalk(ActorSno._enchantressnpc, new Advance(), 145343);
+					SaysWhenQuiet(() => _eirenaAtTheBridge, 198579);
 				})
 			});
 
@@ -197,6 +197,8 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				NextStep = -1,
 				OnAdvance = new Action(() => {
 					DestroyFollower(ActorSno._enchantressnpc);
+					_eirenaAtTheBridge?.Destroy();
+					_eirenaAtTheBridge = null;
 					Open(Game.GetWorld(WorldSno.caout_town), ActorSno._caoutstingingwinds_illusion_bridge);
 					if (!Game.Empty)
 						foreach (var plr in Game.Players.Values)
