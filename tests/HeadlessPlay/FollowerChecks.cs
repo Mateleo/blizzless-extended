@@ -253,10 +253,11 @@ internal static class FollowerChecks
             new Vector3D(player.Position.X + 10f, player.Position.Y, player.Position.Z));
         ((Monster)monster).Brain.DeActivate();
 
-        var shot = s.WaitUntil(() => world.Actors.Values.OfType<Projectile>().Any(p => p.Context.User == leah), TimeSpan.FromSeconds(8));
+        // Kept from the moment it is seen: it hits, and is gone, right after.
+        Projectile arrow = null;
+        var shot = s.WaitUntil(() => (arrow = world.Actors.Values.OfType<Projectile>().FirstOrDefault(p => p.Context.User == leah)) != null, TimeSpan.FromSeconds(8));
         var ok = Scenarios.Expect(shot, $"Leah, following, looses an arrow at a monster next to the hero " +
             $"(attacks per second {leah.Attributes[GameAttributes.Attacks_Per_Second_Total]})");
-        var arrow = world.Actors.Values.OfType<Projectile>().FirstOrDefault(p => p.Context.User == leah);
         return Scenarios.Expect(arrow != null && arrow.Position.Z - leah.Position.Z >= 4f,
             $"it leaves at bow height ({arrow?.Position.Z - leah.Position.Z:0.0} above her feet)") && ok;
     }
@@ -305,7 +306,6 @@ internal static class FollowerChecks
                 other.Destroy();
         var monster = world.SpawnMonster(ActorSno._zombieskinny_a, new Vector3D(1771.6f, 2916.9f, 20f));
         ((Monster)monster).Brain.DeActivate();
-        var start = monster.Attributes[GameAttributes.Hitpoints_Cur];
 
         var scoundrel = new Scoundrel(world, ActorSno._hireling_scoundrel, new TagMap());
         scoundrel.SetUpAttributes(player);
@@ -317,10 +317,11 @@ internal static class FollowerChecks
         var guard = world.SpawnMonster(ActorSno._leah, player.Position);
 
         // Near the hero only: the check above leaves an arrow in flight in town.
+        // The armed NPC may walk round the wall for a clear shot; the hero's companions stay beside the hero.
         var shot = s.WaitUntil(() => world.Actors.Values.OfType<Projectile>().Any(p =>
-            Math.Abs(p.Position.X - player.Position.X) < 100f && Math.Abs(p.Position.Y - player.Position.Y) < 100f), TimeSpan.FromSeconds(8));
-        var ok = Scenarios.Expect(!shot && monster.Attributes[GameAttributes.Hitpoints_Cur] >= start,
-            "a hireling, a follower and an armed NPC hold their fire at a monster behind a wall");
+            Math.Abs(p.Position.X - player.Position.X) < 100f && Math.Abs(p.Position.Y - player.Position.Y) < 100f &&
+            (p.Context?.User != guard || !world.HasClearShot(guard.Position, monster.Position))), TimeSpan.FromSeconds(8));
+        var ok = Scenarios.Expect(!shot, "a hireling, a follower and an armed NPC hold their fire at a monster behind a wall");
 
         var templar = new Templar(world, ActorSno._hireling_templar, new TagMap());
         templar.SetUpAttributes(player);

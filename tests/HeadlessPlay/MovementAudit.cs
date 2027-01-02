@@ -300,12 +300,13 @@ public static class MovementAudit
     static bool Loops(AnimationSno animation) =>
         MPQStorage.Data.Assets[SNOGroup.Anim].TryGetValue((int)animation, out var asset) && asset.Data is Anim { PlaybackMode: 2 };
 
-    // Actors whose own walk animation stays in place (ghosts, floating things) glide in retail too.
+    // Actors whose own walk animation stays in place (ghosts, floating things) glide in retail too, and a fall or a getting up
+    // played once slides as far as its scene says.
     static void Gait(Actor actor, Vector3D from, int tag, float speed)
     {
         if (actor.AnimationSet == null || Locomotor.Gait(actor, speed) == -1) return;
         var animation = Tagged(actor, tag);
-        if (animation is { } own && (Pace(own) > 0f || tag is (int)AnimationTags.Walk or (int)AnimationTags.Run)) return;
+        if (animation is { } own && (Pace(own) > 0f || !Loops(own) || tag is (int)AnimationTags.Walk or (int)AnimationTags.Run)) return;
         Report("glide", actor, from, string.Create(CultureInfo.InvariantCulture, $"walks at {speed:0.###} with {(animation?.ToString() ?? $"no animation (tag {tag})")}"));
     }
 
