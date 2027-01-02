@@ -150,6 +150,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 					else
 						return new Monster(world, sno, tags);
 				case ActorType.Gizmo:
+					if (CliffAmbushTrigger.Handles(tags)) return new CliffAmbushTrigger(world, sno, tags);
 					switch (actorData.TagMap[ActorKeys.GizmoGroup])
 					{
 						case GizmoGroup.LootContainer:

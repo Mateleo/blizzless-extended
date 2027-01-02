@@ -637,7 +637,9 @@ namespace DiIiS_NA.D3_GameServer.GSSystem.GameSystem
 						world.GetActorsBySNO((ActorSno)sno).Where(a => a.Visible && !a.Hidden),
 					QuestStepObjectiveType.EnterLevelArea => world.Portals.Where(p => p.Destination?.DestLevelAreaSNO == sno && !p.Hidden &&
 						(trigger.World is not { } entered || p.Destination.WorldSNO == (int)entered) &&
-						(p.Visible || world.Actors.Values.Any(a => a is DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.Door { isOpened: false } d && d.Hides(p)))),
+						(p.Visible || world.Actors.Values.Any(a => a is DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.Door { isOpened: false } d && d.Hides(p))))
+						.Concat<Actor>(world.Actors.Values.OfType<BossPortal>().Where(p => p.Destination.DestLevelAreaSNO == sno && p.Visible && !p.Hidden &&
+							(trigger.World is not { } entered || p.Destination.WorldSNO == (int)entered))),
 					_ => Enumerable.Empty<Actor>()
 				};
 				foreach (var actor in targets) yield return actor;

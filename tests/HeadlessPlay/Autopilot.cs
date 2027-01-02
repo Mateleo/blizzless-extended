@@ -362,9 +362,13 @@ internal static class Autopilot
                 {
                     // An event of the story (the catapults of 93684/18) keeps its own objective. A cursed chest or shrine the
                     // party walked past does not: the brigands of 72738/92 have no trigger either, and come first.
-                    // Nor does one in another world: a bot that left the Drowned Temple for it left its story fight behind.
+                    // Nor does one in another world: a bot that left the Drowned Temple for it left its story fight behind, and one
+                    // that left Caldeum for Sardar's lever while the refugees fled (121792/21) found no way back.
                     var passedBy = game.SideQuestGizmo is { } gizmo && (gizmo.World != s.Bot0.Player.World ||
                         game.SideQuestProgress.QuestTriggers.ContainsKey((int)gizmo.SNO) && !gizmo.IsRevealedToPlayer(s.Bot0.Player));
+                    passedBy |= game.SideQuestProgress.QuestTriggers.Keys.ToArray() is { Length: > 0 } wanted &&
+                        !wanted.Any(k => s.Bot0.Player.World.GetActorsBySNO((ActorSno)k).Count > 0) &&
+                        game.Worlds.Any(w => wanted.Any(k => w.GetActorsBySNO((ActorSno)k).Count > 0));
                     var events = game.CurrentSideQuest != -1 && !passedBy && game.QuestProgress.QuestTriggers.Values.All(t => t.QuestEvent?.IsConsumed == true);
                     return (events ? game.SideQuestProgress : game.QuestProgress).QuestTriggers
                         .Where(t => t.Value.QuestEvent?.IsConsumed != true)

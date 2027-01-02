@@ -98,7 +98,7 @@ recordings.
 | `scenelight` | 1 | No second copy of client scenery; each scene has its own weather, music and sound |
 | `scriptdoors` | 1 | Doors nobody can open are shown open; quest gates stay shut |
 | `westmgate` | 1 | Westmarch gates start open or shut as their mode and quest want |
-| `ambientdeaths` | 1 | Crows, rocks and collapsing walls go off at their distance and leave the right remains |
+| `ambientdeaths` | 1 | Crows, rocks and collapsing walls go off at their distance and leave the right remains; the dying guard (#363) crawls at the crawl's own pace while he speaks |
 | `traps` | 1 | Every trap hurts who it should, when its animation strikes |
 
 ### Combat and monsters
@@ -113,6 +113,7 @@ recordings.
 | `necromancerskills` | 1 | Every Necromancer attack, with each rune, hurts and costs what the client's tooltip says; Essence starts full and survives a change of world |
 | `monsterfreeze` | 1 | Non-boss monsters end `PowerAction` when out of reach, ranged monsters fire at 30–40 u, stopped walks do not start `FastAttack`, stationary monsters wait cleanly, and Nigel's gang reaches the Old Mill yard (`72738/92`) |
 | `wallchase` | 1 | A Risen behind a wall walks round it to the hero and strikes |
+| `canyonleap`, `iceleap` | 1 | Lacuni on the cliffs of the Sundered Canyon and on the ledges of the ice caves (#515) stay at their posts until the hero is in the trigger below, then leap onto the floor beside the hero and fight |
 | `monsterreach` | 1 | A zombie's blow lands within 3 units of the hero's side and not beyond, six of them all find room to strike, an archer behind a wall comes round it before shooting, and an arrow past the hero misses |
 | `monstermath` | 1 | Damage and life of 17 monsters at six levels and five difficulties, worked out by hand from the tables, against the life a hero loses; armor and resistance, party sizes, and a real fight with three Risen on Normal and Hard |
 | `walkpull` | 1 | A bot pulled by Vortex on its way still arrives |
@@ -194,7 +195,7 @@ recordings.
 | `escorts` | 2 | NPC replacement, catch-up and dismissal in each act |
 | `escortstory` | 1 | Who follows the hero at which step |
 | `escortcatchup` | 1 | Companions keep up with a hero in a hurry |
-| `innleah` | 1 | Leah at the inn (#437) fights the zombies and goes back to her post, facing the way she did |
+| `innleah` | 1 | Leah at the inn (#437) shoots once a second and hardly hurts, leaves a lone Risen alone but runs from two, looks for a clear shot behind a pillar, and goes back to her post, facing the way she did |
 | `escortwinding` | 1 | Leah follows the hero through the Cathedral's corridors, never through a wall, and stops beside him |
 | `adria` | 2 | The right Adria in Act III's armory |
 | `hiddenmarkers` | 1 | Actors that wait for the story stay hidden until then |
@@ -208,7 +209,7 @@ recordings.
 | `questresume` | 1 | Resuming a save at a quest's first checkpoint |
 | `questopenings` | 1 | Opening steps hold until their dialogue is over |
 | `questdialogue` | 1 | Imperius, the Stranger and Adria through the next opening |
-| `questmarkers` | 1 | Map markers follow the quest |
+| `questmarkers` | 1 | Map markers follow the quest, also to the gates of boss lairs |
 | `channelteleport` | 1 | Ray of Frost ends when the hero is teleported, and comes back with the held button |
 | `tornzombie` | 1 | A torn zombie dies in two and its crawler rises where the upper half lies |
 | `questdots` | 1 | Red minimap dots on the right monsters, gold ones on the things an objective wants |
@@ -354,6 +355,8 @@ line for what breaks it and fails on any, and `autoplay` and `solo-act.sh` repor
 | `off-navmesh` | A walk from the navmesh ends off it |
 | `desync` | At a new walk, the server has the actor more than 4 units from where the client draws it at the same game tick (every packet carries its tick) |
 | `escort-warp` | A companion is put somewhere else more than 5 units away while a hero within 60 units can see it |
+| `in-place` | An actor that stands idles on, or plays as a loop, an animation that carries a body along (`Anim.PaceOf` above 0: a crawl, a walk, a run) |
+| `glide` | A walk goes with a tag the actor's animation set lacks, or with an animation played in place. An actor whose own walk stays in place, such as a ghost, is left out |
 
 A check that places an actor itself calls `MovementAudit.Stage`.
 

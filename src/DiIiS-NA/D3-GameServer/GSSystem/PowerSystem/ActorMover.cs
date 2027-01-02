@@ -28,6 +28,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem
 		private float _startAngle;
 		private float _circleSpeed;
 		private int _nextCircleLegTick;
+		private ACDTranslateArcMessage _leap;
 
 		private enum MoveCommandType
 		{
@@ -105,6 +106,51 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem
 			baseMessage.DestinationZ = destination.Z;
 
 			Target.World.BroadcastIfRevealed(plr => { baseMessage.ActorId = (int)Target.DynamicID(plr); return baseMessage; }, Target);
+		}
+
+		// A throw that rises `crest` units and comes down on the destination, higher or lower than the start, after `ticks`.
+		public void MoveLeap(Vector3D destination, float crest, int ticks, ACDTranslateArcMessage baseMessage)
+		{
+			if (Target == null || Target.World == null) return;
+			ActorSystem.Movement.MovementEvents.Note(Target, Target.Position, destination, ActorSystem.Movement.MoveCause.Power);
+			Target.HaltWalk();
+			_moveCommand = MoveCommandType.Arc;
+			_startPosition = Target.Position;
+			_endPosition = destination;
+			_startTick = Target.World.Game.TickCounter;
+			ArrivalTime = new RelativeTickTimer(Target.World.Game, ticks);
+
+			var fall = Math.Max(0f, crest + _startPosition.Z - destination.Z);
+			var halves = MathF.Sqrt(crest) + MathF.Sqrt(fall);
+			_arcGravity = -2f * halves * halves / (ticks * ticks);
+			Velocity = new Vector3D((destination.X - _startPosition.X) / ticks, (destination.Y - _startPosition.Y) / ticks,
+				MathF.Sqrt(-2f * _arcGravity * crest));
+
+			baseMessage.Start = _startPosition;
+			baseMessage.Velocity = Velocity;
+			baseMessage.Gravity = _arcGravity;
+			baseMessage.DestinationZ = destination.Z;
+			_leap = baseMessage;
+			Target.World.BroadcastIfRevealed(plr => { baseMessage.ActorId = (int)Target.DynamicID(plr); return baseMessage; }, Target);
+		}
+
+		// The rest of a leap, from where it is now.
+		public void ShowLeap(PlayerSystem.Player player)
+		{
+			if (_leap == null || Arrived || Target?.World == null) return;
+			_UpdatePosition();
+			player.InGameClient.SendMessage(new ACDTranslateArcMessage
+			{
+				ActorId = (int)Target.DynamicID(player),
+				Start = Target.Position,
+				Velocity = new Vector3D(Velocity.X, Velocity.Y, Velocity.Z + _arcGravity * (Target.World.Game.TickCounter - _startTick)),
+				Field3 = _leap.Field3,
+				FlyingAnimationTagID = _leap.FlyingAnimationTagID,
+				LandingAnimationTagID = _leap.LandingAnimationTagID,
+				Gravity = _leap.Gravity,
+				PowerSNO = _leap.PowerSNO,
+				DestinationZ = _leap.DestinationZ,
+			});
 		}
 
 		// Orbit center at radius, speed units per tick. The client gets the orbit as short straight legs (ACDTranslateNormal).

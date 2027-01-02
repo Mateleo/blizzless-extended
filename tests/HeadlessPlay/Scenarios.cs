@@ -38,6 +38,8 @@ public static class Scenarios
         ["innleah"] = MovementScenarioChecks.InnLeah,
         ["escortwinding"] = MovementScenarioChecks.EscortWinding,
         ["wallchase"] = MovementScenarioChecks.WallChase,
+        ["canyonleap"] = CliffLeapChecks.Canyon,
+        ["iceleap"] = CliffLeapChecks.IceCaves,
         ["adria"] = EscortChecks.Adria,
         ["escortstory"] = EscortStoryChecks.Run,
         ["act1mechanics"] = ActOneMechanicsChecks.Run,

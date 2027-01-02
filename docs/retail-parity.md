@@ -40,7 +40,7 @@ The numbers are used in the code and in issues.
 | M9 | Each scene keeps its own weather, music and ambient sound, or its area's, in a world that holds several. In a world with one, the environment's wins. The scenes of `caOUT_Town` name no sound, so the server sets two of them. | `World.AreaValues`, `Scene.ActTwoSound`; `scenelight` |
 | M10 | A marker set's label tells which mode it is for: `(Set Dungeons)`, `(Adventure Mode)`, `(Open World)` stay out of the campaign, `(UberBoss)` loads in the uber realms only, and a story actor with an Adventure Mode copy on its spot is story only. | `Scene.PreCacheMarkers`; `endgameactors` |
 | M11 | A campaign waypoint opens when a hero steps on it or when its `QuestRange` starts, and is lit only while another one is open. The client targets a waypoint only if `PlayerSavedData.WaypointFlags` holds it and another. `SNOWaypointLevelAreas` is just the map's hint. | `Game.OpenReachedWaypoints`, `Waypoint.IsLit`; `waypointunlocks` |
-| M12 | `PlayAnimation` with duration -2 lasts until the next animation. Send a one-shot animation of a living actor with its length, or say `UntilReplaced`. On a hero, -2 locks that client's input. An idle is an AnimSet **tag**, not an animation SNO. | `Actor.PlayAnimation`, `Actor.SetIdleAnimation`; `animations` |
+| M12 | `PlayAnimation` with duration -2 lasts until the next animation. Send a one-shot animation of a living actor with its length, or say `UntilReplaced`. On a hero, -2 locks that client's input. An idle is an AnimSet **tag**, not an animation SNO. An animation with a speed of its own (`Anim.PaceOf` above 0, as a crawl) is for walking at that speed, never an idle; the movement audit reports it. | `Actor.PlayAnimation`, `Actor.SetIdleAnimation`; `animations` |
 | M13 | A character who walks out of the story fades: `Deleted_On_Server` (662) = 1 and `Scripted_Fade_Time` (663) in ticks, an int. One replaced by a copy, or hidden by its range, does not. | `Actor.FadeAway`; `act1cain` |
 | M14 | Live loads a labelled marker set, `<scene> (Label)`, only when a rule of the world picks it. The server ties the labels of events to their worlds and loads `(NoCellar)`-like fallbacks only without their counterpart. **Open:** other alternatives of one spot all load: `(No Event)` with `(Iron Maiden Event)`, `(NoArmorer)`, `(NoOrbTrap)`, `(NoTinker)`, `(NoSiege)`, `(No Uber Boss Event)`, `(No Event Room)`. | `Scene.LabelWorlds`, `Scene.Fallbacks`; `eventmarkers` |
 | M15 | Markers with tag 526337 = 1 wait for a script. Only the world and actor pairs listed obey it, because hiding all 3,485 would lose actors that no script of ours reveals. Level-exit portals gated by a campaign beat (`CampaignOnlyByWorld`, e.g. `ExitToTristram` in `a1dun_labyrinth_01`) obey it only in Campaign so Adventure Mode stays usable. To add one, reveal it in its step, or show that the story does without it. | `StartsHiddenActors`, `QuestProgress.RevealStartsHidden`; `hiddenmarkers`, `strangerritual` |
@@ -75,6 +75,8 @@ The [playthrough detectors](../tests/HeadlessPlay/README.md#playthrough-detector
   encounters retail marks: not on the gate attack, the inn and cellar risen, or the skeletons of Leoric and the Drowned
   Temple (`questdots`).
 - **Quest rings** take their label from a string list: `Gizmos` 52003 or `Monsters` 52021 (`QuestManager.MarkerName`).
+- **Boss gates** are `BossPortal`, not in `World.Portals`: they get the ring of an `EnterLevelArea` objective and their own icon
+  (`ActorKeys.MinimapMarker`) as portals do (`questmarkers`).
 - **Elites** lose their ground ring at death only through `PlayEffect` 24 (`eliteaffixes`).
 - **Channeled skills** end when the hero is teleported or knocked away: the client creates the hero anew, and the beam's effect with it
   (`channelteleport`).
@@ -138,7 +140,7 @@ Retail data and footage don't give these. Correct them if a clip does.
 - **Monster count:** one pack per 4000 square units of walkable ground at most, set so that Act I's open areas have what a full
   retail video shows, four to nine monsters per 10,000 (`density`). Small caves hold about twelve, not six to nine. The
   populations' own `Density` fits no single unit.
-- **Act I:** the dying guard's spot, which blows Cain parries, how Leah gives ground in the inn, the number of cultists at the
+- **Act I:** the dying guard's spot, which blows Cain parries, where Leah runs to in the inn and how close the Risen must be (`innleah`), the number of cultists at the
   Drowned Temple, the brigands' variants, and that topic 141854 waits for 72221/43.
 - **Act II:** three people per evacuation cart. The cultists' footprints all show at once; live reveals them in stretches.
 - **Act III:** wave sizes of the lift and catapult events, five turns of the winch, and where Azmodan's head appears in the

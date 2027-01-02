@@ -6,8 +6,10 @@ using DiIiS_NA.GameServer.Core.Types.Math;
 using DiIiS_NA.GameServer.Core.Types.SNO;
 using DiIiS_NA.GameServer.Core.Types.TagMap;
 using DiIiS_NA.GameServer.GSSystem.ActorSystem;
+using DiIiS_NA.GameServer.GSSystem.ActorSystem.Movement;
 using DiIiS_NA.GameServer.GSSystem.ItemsSystem;
 using DiIiS_NA.GameServer.MessageSystem;
+using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.ACD;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Animation;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Conversation;
 using Monster = DiIiS_NA.GameServer.GSSystem.ActorSystem.Monster;
@@ -21,7 +23,7 @@ internal static class AmbientDeathChecks
     // Tags of the animation set: the client ignores an animation's own number as an idle.
     private const int DeadPose = 69712;
     private const int GuardLastWords = 157896;
-    private const int CrawlLoop = 90112, CrawlDead = 69952;
+    private const int CrawlLoop = 90112, CrawlIdle = 90144, CrawlDead = 69952;
 
     private static readonly ActorSno[] Crows =
     {
@@ -215,8 +217,9 @@ internal static class AmbientDeathChecks
         foreach (var monster in level.Actors.Values.OfType<Monster>().Where(m => m.Position.DistanceSquared(ref beside) < 150f * 150f).ToList()) monster.Destroy();
         foreach (var item in level.Actors.Values.OfType<Item>().ToList()) item.Destroy();
         guard.TryGetDynamicID(player, out var id);
-        var alive = bot.Client.MessagesAfter(entered).OfType<SetIdleAnimationMessage>().LastOrDefault(m => m.ActorID == id)?.AnimationSNO;
-        var ok = Scenarios.Expect(alive == CrawlLoop, $"he crawls (pose {alive})");
+        int? alive = null;
+        s.WaitUntil(() => (alive = bot.Client.MessagesAfter(entered).OfType<SetIdleAnimationMessage>().LastOrDefault(m => m.ActorID == id)?.AnimationSNO) == CrawlIdle, TimeSpan.FromSeconds(5));
+        var ok = Scenarios.Expect(alive == CrawlIdle, $"he lies still before he speaks (pose {alive})");
 
         IEnumerable<GameMessage> Seen(GameMessage since) => bot.Client.MessagesAfter(since);
         int Spoken(GameMessage since) => Seen(since).OfType<PlayConvLineMessage>().Count(m => m.PlayLineParams.SNOConversation == GuardLastWords);
@@ -228,11 +231,20 @@ internal static class AmbientDeathChecks
         bot.MoveTo(new Vector3D(beside.X - 1f, beside.Y, beside.Z));
         ok &= Scenarios.Expect(s.WaitUntil(() => Spoken(mark) > 0, TimeSpan.FromSeconds(5)), "he says his last words");
         ok &= Scenarios.Expect(Collapse(mark) == null && Gold() == 0, "he lives while he speaks");
+        var lay = new Vector3D(guard.Position);
         ok &= Scenarios.Expect(s.WaitUntil(() => Collapse(mark) != null, TimeSpan.FromSeconds(20)), "he collapses once the line is over");
         ok &= Scenarios.Expect(!player.Conversations.IsOpen(GuardLastWords), "the line is over by then");
+        // Retail: the crawl's own pace (0.018 units a tick) for the 341 ticks of his line.
+        var crawl = Seen(mark).OfType<ACDTranslateNormalMessage>().Where(m => m.ActorId == id).ToList();
+        var crawled = MovementHelpers.GetDistance(lay, guard.Position);
+        ok &= Scenarios.Expect(crawl.Count > 0 && crawl.All(m => m.AnimationTag == CrawlLoop && m.MovementSpeed is > 0.015f and < 0.025f) && crawled is > 1.5f and < 9f,
+            $"he crawls along the floor while he speaks ({crawled:0.0} units in {crawl.Count} walks at {crawl.FirstOrDefault()?.MovementSpeed:0.000})");
+        ok &= Scenarios.Expect(MovementHelpers.GetDistance(guard.Position, player.Position) < MovementHelpers.GetDistance(lay, player.Position), "towards the hero");
+        var fell = new Vector3D(guard.Position);
         ok &= Scenarios.Expect(Collapse(mark)?.tAnim[0].Duration is >= 225 and <= 240, $"the collapse has its length ({Collapse(mark)?.tAnim[0].Duration} ticks)");
         ok &= Scenarios.Expect(Gold() == 0, "nothing drops before he lies still");
         ok &= Scenarios.Expect(s.WaitUntil(() => Gold() == 1, TimeSpan.FromSeconds(8)), $"his gold drops ({Gold()})");
+        ok &= Scenarios.Expect(MovementHelpers.GetDistance(fell, guard.Position) < 0.1f, "he stays where he fell");
 
         // By way of town: the level's layout is random, so no place in it is sure to be out of his sight.
         var town = level.Game.GetWorld(WorldSno.trout_town);

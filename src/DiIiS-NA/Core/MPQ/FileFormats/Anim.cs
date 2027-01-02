@@ -41,6 +41,12 @@ namespace DiIiS_NA.Core.MPQ.FileFormats
             return (int)Math.Ceiling((permutation.KeyframePosCount - 1) / permutation.FrameRate);
         }
 
+        // How far it carries the body along the ground each tick at its own pace; 0 for one that is played in place.
+        public static float PaceOf(AnimationSno animation) =>
+            MPQStorage.Data.Assets[SNOGroup.Anim].TryGetValue((int)animation, out var asset) && asset.Data is Anim { Permutations.Count: > 0 } anim &&
+            anim.Permutations[0].AvgVelocity is { } velocity
+                ? MathF.Sqrt(velocity.VelocityX * velocity.VelocityX + velocity.VelocityY * velocity.VelocityY) : 0f;
+
         // When it strikes: its contact frame, else the moment the model breaks into loose pieces or blows up.
         public static int StrikeTicksOf(AnimationSno animation)
         {

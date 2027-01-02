@@ -41,12 +41,15 @@ namespace DiIiS_NA.GameServer.GSSystem.AISystem.Brains
 		private float? _postFacing;
 		private bool _atPost;
 
-		// A ranged ally doesn't let monsters close in: it runs off, shoots, and only then runs again. Zero stands and fights.
+		// A ranged ally doesn't let monsters surround it: with two this close, or one upon it, it runs off, shoots a few times,
+		// and only then runs again. A single one that is busy with a hero is shot from where it stands. Zero stands and fights.
 		public float KeepDistance { get; set; }
-		private const float RunSpeed = 0.36f; // a follower's
+		private const float UponIt = 5f;
+		private const int ShotsBetweenRuns = 2;
+		private const float RunSpeed = 0.42f; // retail's Leah in the inn (#437), a little faster than a hero on foot
 		private const float FarthestRun = 45f;
 		private const int DetoursTried = 4; // a way around the furniture takes a search, one straight across does not
-		private bool _mustShoot;
+		private int _shotsOwed;
 
 		// Where to run when a threat is closer than keep: the farthest from all of them that the floor leads to, past them
 		// where it must be. Null when nothing is that close or nowhere is clearly better.
@@ -84,10 +87,12 @@ namespace DiIiS_NA.GameServer.GSSystem.AISystem.Brains
 
 		private bool RunOff()
 		{
-			if (KeepDistance <= 0f || Body.WalkSpeed <= 0f || Body.Hidden || _mustShoot) return false;
+			if (KeepDistance <= 0f || Body.WalkSpeed <= 0f || Body.Hidden || _shotsOwed > 0) return false;
 			var threats = Body.GetObjectsInRange<Monster>(60f)
 				.Where(m => m.Visible && !m.Dead && !m.Hidden && !m.Attributes[GameAttributes.Untargetable])
 				.Select(m => m.Position).ToList();
+			var gaps = threats.Select(threat => PowerSystem.PowerMath.Distance2D(threat, Body.Position)).ToList();
+			if (gaps.Count(gap => gap < KeepDistance) < 2 && !gaps.Any(gap => gap < UponIt)) return false;
 			var detours = 0;
 			var nav = Body.World.Nav;
 			var radius = Body.ActorData.Cylinder.Ax2;
@@ -96,7 +101,7 @@ namespace DiIiS_NA.GameServer.GSSystem.AISystem.Brains
 				nav.LineClear(Body.Position, to, Math.Min(radius, nav.Clearance(Body.Position))) && nav.Walkable(to) ? new[] { to } :
 				nav.Walkable(to) && detours++ < DetoursTried && nav.Plan(Body.Position, to, radius, tick, partial: false) is { Complete: true } way ? way.Corners : null);
 			if (path == null) return false;
-			_mustShoot = true;
+			_shotsOwed = ShotsBetweenRuns;
 			_atPost = false;
 			CurrentAction = new MoveAction(Body, path[^1], RunSpeed);
 			return true;
@@ -144,14 +149,16 @@ namespace DiIiS_NA.GameServer.GSSystem.AISystem.Brains
 
 			if (CurrentAction == null && !RunOff())
 			{
-				if (_powerDelay == null)
-					_powerDelay = new SecondsTickTimer(Body.World.Game, 1f);
+				// An archer's next arrow follows the last one; its attack speed is the pace.
+				_powerDelay ??= new SecondsTickTimer(Body.World.Game, KeepDistance > 0f ? 0f : 1f);
 
 				if (_powerDelay.TimedOut)
 				{
-					var monsters = Body.GetObjectsInRange<Monster>(40f).Where(m => m.Visible && !m.Dead).ToList();
+					var monsters = Body.GetObjectsInRange<Monster>(40f).Where(m => m.Visible && !m.Dead)
+						.OrderBy(m => PowerSystem.PowerMath.Distance2D(m.Position, Body.Position)).ToList();
 					int powerToUse = monsters.Count != 0 ? PickPowerToUse() : -1;
 					float attackRange = powerToUse > 0 ? AttackRange(powerToUse) : 0f;
+					var hiding = monsters.Find(m => !m.Hidden && !m.Attributes[GameAttributes.Untargetable]);
 					monsters.RemoveAll(m => !CanAttack(m, attackRange));
 					if (monsters.Count != 0)
 					{
@@ -165,7 +172,7 @@ namespace DiIiS_NA.GameServer.GSSystem.AISystem.Brains
 								{
 									_powerDelay = null;
 									_atPost = false;
-									_mustShoot = false;
+									_shotsOwed--;
 									Body.TranslateFacing(_target.Position, false);
 
 									CurrentAction = new PowerAction(Body, powerToUse, _target);
@@ -180,14 +187,20 @@ namespace DiIiS_NA.GameServer.GSSystem.AISystem.Brains
 							}
 						}
 					}
+					else if (KeepDistance > 0f && Body.WalkSpeed > 0 && hiding != null)
+					{
+						// The fight isn't over because a pillar stands in the way: it looks for a clear shot, not for its post.
+						_atPost = false;
+						CurrentAction = new MoveAction(Body, hiding, KeepDistance, RunSpeed) { Until = () => hiding.Dead || CanAttack(hiding, attackRange) };
+					}
 					else if (Body.WalkSpeed > 0 && MovementHelpers.GetDistance(Body.Position, Body.CheckPointPosition) > 1f && !_postUnreachable)
 					{
-						_mustShoot = false;
+						_shotsOwed = 0;
 						CurrentAction = _returning = new MoveAction(Body, Body.CheckPointPosition) { EndFacing = _postFacing };
 					}
 					else if (!_atPost)
 					{
-						_mustShoot = false;
+						_shotsOwed = 0;
 						_atPost = true;
 						Body.TranslateFacing(_postFacing.Value);
 					}

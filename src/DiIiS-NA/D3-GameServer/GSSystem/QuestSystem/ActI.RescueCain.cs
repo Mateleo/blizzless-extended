@@ -339,9 +339,11 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 			var guard = ActorFactory.Create(level, ActorSno._tristramguard_c_unarmed, new TagMap
 			{
 				{ MarkerKeys.TriggeredConversation, new TagMapEntry(MarkerKeys.TriggeredConversation.ID, DyingGuard.LastWords, 2) },
-				{ ActorKeys.TriggerOneShot, new TagMapEntry(ActorKeys.TriggerOneShot.ID, 1, 0) }
+				{ ActorKeys.TriggerOneShot, new TagMapEntry(ActorKeys.TriggerOneShot.ID, 1, 0) },
+				{ MarkerKeys.Scale, new TagMapEntry(MarkerKeys.Scale.ID, 1.13f) }
 			});
 			guard.EnterWorld(spot);
+			guard.SetFacingRotation(MovementHelpers.GetFacingAngle(spot, MovementHelpers.WalkablePath(level, spot, arrival)[0]));
 		});
 
 		#endregion

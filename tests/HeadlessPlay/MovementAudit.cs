@@ -1,7 +1,10 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Globalization;
+using DiIiS_NA.Core.MPQ;
+using DiIiS_NA.D3_GameServer.Core.Types.SNO;
 using DiIiS_NA.GameServer.Core.Types.Math;
+using DiIiS_NA.GameServer.Core.Types.SNO;
 using DiIiS_NA.GameServer.GSSystem.ActorSystem;
 using DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.Hirelings;
 using DiIiS_NA.GameServer.GSSystem.ActorSystem.Movement;
@@ -9,7 +12,10 @@ using DiIiS_NA.GameServer.GSSystem.MapSystem;
 using DiIiS_NA.GameServer.GSSystem.PlayerSystem;
 using DiIiS_NA.GameServer.MessageSystem;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.ACD;
+using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Animation;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Tick;
+using Anim = DiIiS_NA.Core.MPQ.FileFormats.Anim;
+using AnimationTags = DiIiS_NA.Core.MPQ.FileFormats.AnimationTags;
 using NavFlags = DiIiS_NA.Core.MPQ.FileFormats.Scene.NavCellFlags;
 
 namespace HeadlessPlay;
@@ -23,6 +29,8 @@ namespace HeadlessPlay;
 //   off-navmesh    a walk that starts on the navmesh and ends off it
 //   desync         a new walk while the server's position is away from where the client draws the actor
 //   escort-warp    a companion moved without walking while a hero could see it
+//   in-place       an actor that stands plays a looping animation that carries a body along (a crawl, a walk, a run)
+//   glide          a walk with no moving animation: one the actor's anim set lacks, or one played standing
 // Teleports, changes of world and powers' movements are told apart by the server's MovementEvents.
 public static class MovementAudit
 {
@@ -32,7 +40,7 @@ public static class MovementAudit
     // Units a tick: how far an actor may have walked while it was not shown.
     const float FastestWalk = 0.5f;
     const long NoteMs = 1500;
-    public static readonly string[] Failing = ["snap", "long-leg", "through-wall", "off-navmesh", "desync", "escort-warp"];
+    public static readonly string[] Failing = ["snap", "long-leg", "through-wall", "off-navmesh", "desync", "escort-warp", "in-place", "glide"];
 
     public sealed record Violation(long Seq, string Rule, string Sno, uint Actor, string World, string Scene, Vector3D At, string Detail)
     {
@@ -143,6 +151,8 @@ public static class MovementAudit
             return new Vector3D(From.X + (To.X - From.X) * t, From.Y + (To.Y - From.Y) * t, From.Z + (To.Z - From.Z) * t);
         }
 
+        public bool Walking(long tick) => Speed > 0f && From != null && Speed * (tick - Start) < Distance(From, To);
+
         public void Stand(Vector3D at, long tick)
         {
             From = To = new Vector3D(at);
@@ -212,6 +222,7 @@ public static class MovementAudit
                         Report("long-leg", actor, from, string.Create(CultureInfo.InvariantCulture,
                             $"walk of {leg:0.#} units to ({normal.Position.X:0.#}, {normal.Position.Y:0.#}) at {speed:0.###}"));
                     Navmesh(actor, from, normal.Position);
+                    if (leg > 1f) Gait(actor, from, normal.AnimationTag ?? -1, speed);
                 }
                 track.From = from;
                 track.To = new Vector3D(normal.Position);
@@ -221,6 +232,15 @@ public static class MovementAudit
                 if (checks && speed > 0f) Desync(track, now, tick);
                 return;
             }
+            case SetIdleAnimationMessage idle:
+                if (tracks.TryGetValue(idle.ActorID, out var idler) && Tagged(idler.Actor, idle.AnimationSNO) is { } pose && Pace(pose) is > 0f and var idlePace)
+                    Report("in-place", idler.Actor, idler.At(tick), string.Create(CultureInfo.InvariantCulture, $"idles on {pose}, which walks at {idlePace:0.###}"));
+                return;
+            case PlayAnimationMessage played when played.tAnim is { Length: > 0 }:
+                if (tracks.TryGetValue(played.ActorID, out var actedBy) && !actedBy.Unknown && !PowerMoving(actedBy.Actor, now) && !actedBy.Walking(tick) &&
+                    (AnimationSno)played.tAnim[0].AnimationSNO is var acted && Loops(acted) && Pace(acted) is > 0f and var actedPace)
+                    Report("in-place", actedBy.Actor, actedBy.At(tick), string.Create(CultureInfo.InvariantCulture, $"stands playing {acted}, which walks at {actedPace:0.###}"));
+                return;
             case ACDTranslateSyncMessage sync when sync.Position != null:
                 if (tracks.TryGetValue(sync.ActorId, out var synced)) Snap(synced, sync.Position, synced.At(tick), now, tick, "sync");
                 return;
@@ -235,12 +255,25 @@ public static class MovementAudit
                 }
                 return;
             case ACDTranslateArcMessage arc:
-                if (tracks.TryGetValue((uint)arc.ActorId, out var arcing)) arcing.Unknown = true;
+                if (tracks.TryGetValue((uint)arc.ActorId, out var arcing))
+                {
+                    // Where it comes down is where its next walk starts.
+                    arcing.Stand(Land(arc, out _), tick);
+                    arcing.Unknown = true;
+                }
                 return;
             case ACDTranslateFixedMessage fixedMove:
                 if (tracks.TryGetValue((uint)fixedMove.ActorId, out var pushed)) pushed.Unknown = true;
                 return;
         }
+    }
+
+    // A throw under the message's gravity until it falls to the destination's height.
+    public static Vector3D Land(ACDTranslateArcMessage arc, out float ticks)
+    {
+        float v = arc.Velocity.Z, g = arc.Gravity;
+        ticks = g >= 0f ? 0f : (-v - MathF.Sqrt(MathF.Max(0f, v * v - 2f * g * (arc.Start.Z - arc.DestinationZ)))) / g;
+        return new Vector3D(arc.Start.X + arc.Velocity.X * ticks, arc.Start.Y + arc.Velocity.Y * ticks, arc.DestinationZ);
     }
 
     // The server's position is read when the bot decodes the walk, some ticks after it was sent: compare it with where
@@ -257,6 +290,24 @@ public static class MovementAudit
         if (Distance(server, drawn) > DesyncSlack)
             Report("desync", actor, drawn, string.Create(CultureInfo.InvariantCulture,
                 $"server at ({server.X:0.#}, {server.Y:0.#}), {Distance(server, drawn):0.#} units from the client's, read {current - tick} ticks after it was sent"));
+    }
+
+    static AnimationSno? Tagged(Actor actor, int tag) =>
+        actor.AnimationSet != null && actor.AnimationSet.Animations.TryGetValue(tag, out var animation) ? animation : null;
+
+    static float Pace(AnimationSno animation) => Anim.PaceOf(animation);
+
+    static bool Loops(AnimationSno animation) =>
+        MPQStorage.Data.Assets[SNOGroup.Anim].TryGetValue((int)animation, out var asset) && asset.Data is Anim { PlaybackMode: 2 };
+
+    // Actors whose own walk animation stays in place (ghosts, floating things) glide in retail too, and a fall or a getting up
+    // played once slides as far as its scene says.
+    static void Gait(Actor actor, Vector3D from, int tag, float speed)
+    {
+        if (actor.AnimationSet == null || Locomotor.Gait(actor, speed) == -1) return;
+        var animation = Tagged(actor, tag);
+        if (animation is { } own && (Pace(own) > 0f || !Loops(own) || tag is (int)AnimationTags.Walk or (int)AnimationTags.Run)) return;
+        Report("glide", actor, from, string.Create(CultureInfo.InvariantCulture, $"walks at {speed:0.###} with {(animation?.ToString() ?? $"no animation (tag {tag})")}"));
     }
 
     static void Snap(Track track, Vector3D to, Vector3D drawn, long now, long tick, string how)

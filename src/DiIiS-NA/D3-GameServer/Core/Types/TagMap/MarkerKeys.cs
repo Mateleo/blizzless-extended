@@ -51,6 +51,7 @@ namespace DiIiS_NA.GameServer.Core.Types.TagMap
 		public static TagKeySNO TriggeredConversation = new TagKeySNO(528128);
 		public static TagKeySNO TriggeredConversation1 = new TagKeySNO(528129);
 		public static TagKeyFloat TriggerDistance = new TagKeyFloat(528384);
+		public static TagKeyInt TriggerShape = new TagKeyInt(528389);
 		public static TagKeyFloat TriggerBoxX = new TagKeyFloat(524292);
 		public static TagKeyFloat TriggerBoxY = new TagKeyFloat(524293);
 		public static TagKeyFloat TriggerBoxZ = new TagKeyFloat(524294);

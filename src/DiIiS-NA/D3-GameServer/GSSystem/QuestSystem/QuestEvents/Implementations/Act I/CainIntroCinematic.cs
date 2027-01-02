@@ -20,28 +20,36 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem.QuestEvents.Implementations.A
 		const int Quest = 72095, FindCain = 11;
 		const int CainRunning = 80920, LeoricTaunt = 17692;
 		const int CollapseShake = 81546;
-		const int RunTag = 70768, WalkBackTag = 397344;
-		// The ledge's animation cracks and shakes it for a while before the floor gives way.
-		const float StumblesBeforeIt = 0.4f, LedgeBreaks = 1.4f;
-		const float CollapseSeconds = 3.033f, GhostRises = 0.55f, CainSpeaks = 0.8f, GhostDespawnSeconds = 1.7f;
+		const int RunTag = 70768, WalkBackTag = 397344, FallTag = 69808, GetUpTag = 69810;
+		// The ledge's animation breaks the floor at tick 100. The skeletons fall apart just before, so that their bones go down
+		// with it.
+		const int SkeletonsFall = 90, LedgeEnds = 182;
+		const int CainFalls = 44, CainGetsUp = 42;
+		const float GhostRises = 0.55f, CainSpeaks = 1.42f, GhostDespawnSeconds = 1.7f;
 
 		static readonly Vector3D BridgeEdge = new(120.37f, 125.29f, 0.91f);
 		static readonly Vector3D PastTheBridge = new(119.26f, 151.13f, 0.66f);
 		static readonly Vector3D CainRunTo = new(120.68f, 164.23f, 0.24f);
-		// Measured on retail footage, against the places where Leoric's guards rise (#444).
-		static readonly Vector3D CatchesHimself = new(119.1f, 161.8f, 0.3f);
-		static readonly Vector3D AtTheBrokenLedge = new(112.4f, 153.4f, 0.4f);
-		static readonly Vector3D BacksAwayTo = new(118.5f, 156f, 0.4f);
+		// Measured on retail footage, against the marker he runs to (#444).
+		static readonly Vector3D LiesAt = new(118.9f, 159f, 0.3f);
+		static readonly Vector3D GetsUpAt = new(118.9f, 161.5f, 0.3f);
+		static readonly Vector3D BacksAwayTo = new(118.8f, 167.7f, 0.2f);
 		static readonly Vector3D CameraProxy = new(116.98f, 134.07f, -0.23f);
 		static readonly Vector3D KingGhost = new(119.92f, 116.08f, 1.27f);
 
+		// The rubble markers: three over the pit, one over the ledge itself.
+		static readonly Vector3D FallingPieces = new(152.96f, 141.3f, 44.31f);
+		static readonly Vector3D Debris = new(155f, 149.04f, 47.88f);
+		static readonly Vector3D Debris1 = new(115.13f, 131.14f, 22.11f);
+		static readonly Vector3D Debris2 = new(153.13f, 152.63f, 48.35f);
+
 		// Each skeleton keeps its own line from the marker it stands at, so that the three never bunch up: through the
-		// archway, across the ledge and to where it stops, in seconds after Cain has reached the ledge.
+		// archway, across the ledge and to where it stops, in seconds after Cain has set out.
 		static readonly (Vector3D Place, float At)[][] ChaseLines =
 		{
-			new[] { (new Vector3D(118.6f, 113.4f, 0.9f), 2.5f), (new Vector3D(117.5f, 124.2f, 0.5f), 3.7f), (new Vector3D(115.74f, 133.24f, -0.13f), 4.7f) },
-			new[] { (new Vector3D(116.6f, 115.8f, 0.9f), 2.5f), (new Vector3D(115f, 125.8f, 0.4f), 3.7f), (new Vector3D(113.58f, 140.07f, -0.44f), 5.3f) },
-			new[] { (new Vector3D(119.6f, 110.9f, 0.9f), 2.5f), (new Vector3D(120.5f, 121.5f, 0.9f), 3.7f), (new Vector3D(122.66f, 135.55f, 0.73f), 5.3f) }
+			new[] { (new Vector3D(118.6f, 113.4f, 0.9f), 4.3f), (new Vector3D(117.5f, 124.2f, 0.5f), 5.5f), (new Vector3D(115.74f, 133.24f, -0.13f), 6.5f) },
+			new[] { (new Vector3D(116.6f, 115.8f, 0.9f), 4.3f), (new Vector3D(115f, 125.8f, 0.4f), 5.5f), (new Vector3D(113.58f, 140.07f, -0.44f), 7.1f) },
+			new[] { (new Vector3D(119.6f, 110.9f, 0.9f), 4.3f), (new Vector3D(120.5f, 121.5f, 0.9f), 5.5f), (new Vector3D(122.66f, 135.55f, 0.73f), 7.1f) }
 		};
 		const float ChaseSpeed = 0.145f;
 
@@ -76,33 +84,38 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem.QuestEvents.Implementations.A
 			_cainRunning?.SetScriptVisibility(true);
 			foreach (var skeleton in _skeletons) skeleton.Brain?.DeActivate();
 
-			// Timed on the tester's retail clip of #368 (streamable k4tnfu), whose first line is heard at 0.6 s.
+			// Timed on the tester's retail clip of #444 (streamable yxncty), from Cain's first line.
 			scene.Wait(1f)
 				.Then(StartCamera)
 				.Wait(0.5f)
 				.Then(FocusCamera)
 				.Wait(2f)
 				.Then(() => Say(CainRunning))
-				.Wait(1f)
-				.Then(DropRocks)
-				.WalkTimed(_cainRunning, BridgeEdge, 102, RunTag)
-				.Then(() => _cainRunning.PlayActionAnimation(AnimationSno.cain_emote_lookup))
+				.Wait(0.5f)
+				.Then(() => DropRocks(FallingPieces))
+				.Wait(0.5f)
 				.Then(() => Chase(scene))
-				.Wait(1.8f)
-				.Then(DropRocks)
-				.Wait(1.1f)
+				.WalkTimed(_cainRunning, BridgeEdge, 123, RunTag)
+				.Then(() => _cainRunning.PlayActionAnimation(AnimationSno.cain_emote_lookup))
+				.Wait(0.9f)
+				.Then(() => DropRocks(Debris))
+				.Wait(0.5f)
+				.Then(() => DropRocks(Debris2))
+				.Wait(1.7f)
 				.WalkTimed(_cainRunning, PastTheBridge, 84, RunTag)
+				.Then(() => _bridge?.PlayAnimation(5, AnimationSno.trdun_cath_cain_intro_bridge_falling))
 				.Then(() => Stumble(scene))
-				.WalkTimed(_cainRunning, CatchesHimself, 60, RunTag)
-				.Wait(StumblesBeforeIt + LedgeBreaks - 1f)
+				.Wait(1.3f)
+				.Then(() => DropRocks(Debris1))
+				.Wait(SkeletonsFall / 60f - 1.3f)
 				.Then(DropSkeletons)
 				.Wait(GhostRises)
 				.Then(RaiseGhost)
 				.Wait(CainSpeaks - GhostRises)
 				.Then(() => Say(LeoricTaunt))
-				.Wait(CollapseSeconds - LedgeBreaks - CainSpeaks)
+				.Wait((LedgeEnds - SkeletonsFall) / 60f - CainSpeaks)
 				.Then(ShowCollapsedLedge)
-				.Wait(15.85f)
+				.Wait(16.3f)
 				.Then(() => _ghost?.PlayActionAnimation(AnimationSno.skeletonking_ghost_summon_short_01))
 				.Wait(0.5f)
 				.Then(RaiseGuard)
@@ -179,36 +192,28 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem.QuestEvents.Implementations.A
 			}
 		}
 
-		// The ledge gives way behind Cain: he loses his balance, catches himself and turns round to see it fall. He goes and
-		// looks over the edge, backs away as King Leoric rises, and runs from the guards the king calls.
+		// Cain falls as the ledge cracks behind him and slides on, gets up and turns to see it go. He leans forward to make out
+		// who rises on the other side, backs away from the king, and runs forward again as the king calls his guards. The fall
+		// is the animation of the walk itself: played on top of a walk it would hold him on the spot.
 		void Stumble(SceneScript parent) => _world.Game.Play(new SceneScript(_world, () => !parent.Finished && _cainRunning.World != null)
-			.Then(() => _cainRunning.PlayActionAnimation(AnimationSno.cain_stumble_forward_01_in))
-			.Wait(StumblesBeforeIt)
-			.Then(BreakLedge)
-			.Wait(0.33f)
-			.Then(() => _cainRunning.PlayActionAnimation(AnimationSno.cain_stumble_forward_01_out))
-			.Wait(0.62f)
+			.WalkTimed(_cainRunning, MovementHelpers.OnGround(_world, LiesAt), CainFalls, FallTag)
+			.WalkTimed(_cainRunning, MovementHelpers.OnGround(_world, GetsUpAt), CainGetsUp, GetUpTag)
+			.Wait(0.15f)
 			.Then(() => _cainRunning.TranslateFacing(KingGhost))
-			.Wait(0.4f)
-			.WalkTimed(_cainRunning, MovementHelpers.OnGround(_world, AtTheBrokenLedge), 26, RunTag)
-			.Then(() => _cainRunning.PlayActionAnimation(AnimationSno.cain_emote_lookdown_01, ticksToPlay: 30))
-			.Wait(3.1f)
-			.ThenWait(() => BackAway(MovementHelpers.OnGround(_world, BacksAwayTo), 250))
-			.Then(() => _cainRunning.TranslateFacing(KingGhost))
-			.Wait(9.9f)
-			.WalkTimed(_cainRunning, CainRunTo, 26, RunTag)
+			.Wait(0.15f)
+			.Then(() => _cainRunning.PlayActionAnimation(AnimationSno.cain_emote_lookdown_01))
+			.Wait(3.3f)
+			.ThenWait(() => BackAway(MovementHelpers.OnGround(_world, BacksAwayTo), 186))
+			.Wait(11.35f)
+			.WalkTimed(_cainRunning, CainRunTo, 20, RunTag)
 			.Then(() => _cainRunning.TranslateFacing(KingGhost)));
 
 		int BackAway(Vector3D to, int ticks) => _cainRunning.MoveScripted(to, MovementHelpers.GetFacingAngle(to, _cainRunning.Position),
 			MovementHelpers.GetDistance(_cainRunning.Position, to) / ticks, WalkBackTag);
 
-		void DropRocks()
-		{
-			foreach (var rocks in _world.GetActorsBySNO(ActorSno._trdun_cain_intro_falling_rocks_a))
-				rocks.PlayAnimation(5, AnimationSno.trdun_cain_intro_falling_rocks_a_falling);
-		}
-
-		void BreakLedge() => _bridge?.PlayAnimation(5, AnimationSno.trdun_cath_cain_intro_bridge_falling);
+		void DropRocks(Vector3D from) => _world.GetActorsBySNO(ActorSno._trdun_cain_intro_falling_rocks_a)
+			.FirstOrDefault(rocks => MovementHelpers.GetDistance(rocks.Position, from) < 1f)
+			?.PlayAnimation(5, AnimationSno.trdun_cain_intro_falling_rocks_a_falling);
 
 		void DropSkeletons()
 		{
