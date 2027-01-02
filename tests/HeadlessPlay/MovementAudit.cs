@@ -58,6 +58,16 @@ public static class MovementAudit
         MovementEvents.Shown = (player, actor, id) => Shown.GetOrAdd((player.Toon.PersistentID, id), _ => new()).Enqueue(actor);
     }
 
+    // For a check that moves actors or sends their positions itself, outside the game's lock.
+    public static IDisposable Off() => new Pause();
+
+    sealed class Pause : IDisposable
+    {
+        readonly bool _was = Enabled;
+        public Pause() => Enabled = false;
+        public void Dispose() => Enabled = _was;
+    }
+
     public static long Mark => Interlocked.Read(ref _seq);
 
     public static List<Violation> Since(long mark) => Found.Where(v => v.Seq > mark).ToList();

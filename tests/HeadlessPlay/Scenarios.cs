@@ -627,6 +627,8 @@ public static class Scenarios
 
     static bool RevealStress(Options o)
     {
+        // It sends positions from threads of its own, which nothing in the server does.
+        using var unaudited = MovementAudit.Off();
         using var s = new Session(o, HostSetup.EnsureToons(o, Game.PlayerSlots));
         s.JoinAll(JoinTimeout);
         var world = s.Bot0.Player.World;

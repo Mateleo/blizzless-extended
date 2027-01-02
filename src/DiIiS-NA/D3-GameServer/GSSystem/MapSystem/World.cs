@@ -1307,17 +1307,10 @@ namespace DiIiS_NA.GameServer.GSSystem.MapSystem
 			CheckLocationForFlag(location, DiIiS_NA.Core.MPQ.FileFormats.Scene.NavCellFlags.AllowWalk) ||
 			CheckLocationForFlag(location, DiIiS_NA.Core.MPQ.FileFormats.Scene.NavCellFlags.AllowProjectile);
 
-		// Sampled as finely as a projectile checks its own way, or a shooter that just came round a corner fires into it.
-		public bool HasClearShot(Vector3D from, Vector3D to)
-		{
-			const float step = 1f;
-			float dx = to.X - from.X, dy = to.Y - from.Y;
-			var distance = (float)Math.Sqrt(dx * dx + dy * dy);
-			for (var d = step; d < distance - step; d += step)
-				if (!LetsProjectilesPass(new Vector3D(from.X + dx * d / distance, from.Y + dy * d / distance, from.Z)))
-					return false;
-			return true;
-		}
+		// Every cell on the way, however little of it the line crosses: a shooter that stops as soon as it seems clear stands
+		// where the line just touches a corner, and would fire all its shots into it.
+		public bool HasClearShot(Vector3D from, Vector3D to) =>
+			NavGrid.EveryCell(from, to, 1f, (x, y) => LetsProjectilesPass(new Vector3D(x, y, from.Z)));
 
 		public float GetZForLocation(Vector3D location, float defaultZ)
 		{

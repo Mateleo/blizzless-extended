@@ -63,6 +63,18 @@ static class MovementChecks
             AssertClear(grid, from, path);
         });
 
+        check("a shot that only touches a wall's corner is not clear (an archer fired every arrow into it)", () =>
+        {
+            // From 17.4 to 17.7 units along it the line is in the wall's cell, between two whole units.
+            bool Free(float x, float y) => NavGrid.ToCell(x) != 4 || NavGrid.ToCell(y) != 0;
+            Vector3D from = new(0, 14.8f, 0), to = new(24.6f, -9.8f, 0);
+            Assert(Enumerable.Range(1, 33).All(d => Free(d * 0.70711f, 14.8f - d * 0.70711f)), "A look once a unit sees the corner: not the case meant here");
+            Assert(!NavGrid.EveryCell(from, to, 1f, Free), "It saw a clear shot through the corner");
+            Assert(NavGrid.EveryCell(to, from, 1f, (_, _) => true) && !NavGrid.EveryCell(to, from, 1f, Free), "It saw a clear shot from the other side");
+            Assert(NavGrid.EveryCell(new Vector3D(0, 15.2f, 0), new Vector3D(24.6f, -9.4f, 0), 1f, Free), "A line just past the corner was not clear");
+            Assert(NavGrid.EveryCell(new Vector3D(0, 5f, 0), new Vector3D(20f, 5f, 0), 1f, Free), "A line along the edge of the wall was not clear");
+        });
+
         check("a walk to a closed room ends as near as it gets, marked incomplete", () =>
         {
             var grid = Grid(

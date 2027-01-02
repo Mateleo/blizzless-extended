@@ -148,6 +148,33 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Movement
 			}
 		}
 
+		// Whether `passes` holds in every cell the straight line crosses, but for `ends` units at either end. Asked at least
+		// once a unit, for scenes that don't line up with the cells.
+		public static bool EveryCell(Vector3D from, Vector3D to, float ends, Func<float, float, bool> passes)
+		{
+			float dx = to.X - from.X, dy = to.Y - from.Y;
+			var length = MathF.Sqrt(dx * dx + dy * dy);
+			if (length <= 2f * ends) return true;
+			dx /= length;
+			dy /= length;
+			// The distance along the line to the next edge between two cells.
+			static float Edge(float at, float direction)
+			{
+				if (MathF.Abs(direction) < 1e-5f) return float.MaxValue;
+				var cell = at / Cell;
+				var next = direction > 0f ? MathF.Floor(cell) + 1f : MathF.Ceiling(cell) - 1f;
+				return MathF.Max((next * Cell - at) / direction, 0f);
+			}
+			for (var d = ends; d < length - ends;)
+			{
+				float x = from.X + dx * d, y = from.Y + dy * d;
+				var step = MathF.Min(MathF.Min(Edge(x, dx), Edge(y, dy)), MathF.Min(1f, length - ends - d));
+				if (step > 0.005f && !passes(x + dx * step / 2f, y + dy * step / 2f)) return false;
+				d += MathF.Max(step, 0.002f);
+			}
+			return true;
+		}
+
 		// Whether an actor that wants `clearance` from walls can walk the straight line (never less than a point).
 		public bool LineClear(Vector3D from, Vector3D to, float clearance)
 		{
