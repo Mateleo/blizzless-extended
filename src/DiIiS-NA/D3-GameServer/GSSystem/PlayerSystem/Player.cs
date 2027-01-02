@@ -5056,6 +5056,22 @@ public class Player : Actor, IMessageConsumer, IUpdateable
 
     public bool PlaysChallengeHero => Toon.DbToon.ChallengeHero;
 
+    private System.Collections.Concurrent.ConcurrentDictionary<int, bool> _heardTopics;
+    private readonly object _heardTopicsSave = new();
+
+    private System.Collections.Concurrent.ConcurrentDictionary<int, bool> HeardTopics =>
+        LazyInitializer.EnsureInitialized(ref _heardTopics, () => new(UnserializeBytes(Toon?.HeardTopics ?? Array.Empty<byte>())
+            .Select(sno => KeyValuePair.Create(sno, true))));
+
+    // A topic stays heard in the hero's later games: no asterisk for it, and a grey row (#516).
+    public bool HasHeardTopic(int snoConversation) => HeardTopics.ContainsKey(snoConversation);
+
+    public void HearTopic(int snoConversation)
+    {
+        if (Toon == null || !HeardTopics.TryAdd(snoConversation, true)) return;
+        lock (_heardTopicsSave) Toon.HeardTopics = SerializeBytes(HeardTopics.Keys.Order().ToList());
+    }
+
     private readonly List<ulong> _unlockedAchievements = new();
     private readonly List<ulong> _unlockCriteria = new();
 

@@ -247,6 +247,13 @@ namespace DiIiS_NA.LoginServer.Toons
 			}
 		}
 
+		// The menu topics (TalkMenuGossip) the hero has heard, as little-endian SNOs. Rows from before it was stored are null.
+		public byte[] HeardTopics
+		{
+			get => DbToon.HeardTopics ?? Array.Empty<byte>();
+			set => Change(row => row.HeardTopics = value);
+		}
+
 		public bool Dead
 		{
 			get => DbToon.Dead;
