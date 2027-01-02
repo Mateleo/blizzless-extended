@@ -98,7 +98,7 @@ recordings.
 | `scenelight` | 1 | No second copy of client scenery; each scene has its own weather, music and sound |
 | `scriptdoors` | 1 | Doors nobody can open are shown open; quest gates stay shut |
 | `westmgate` | 1 | Westmarch gates start open or shut as their mode and quest want |
-| `ambientdeaths` | 1 | Crows, rocks and collapsing walls go off at their distance and leave the right remains |
+| `ambientdeaths` | 1 | Crows, rocks and collapsing walls go off at their distance and leave the right remains; the dying guard (#363) crawls at the crawl's own pace while he speaks |
 | `traps` | 1 | Every trap hurts who it should, when its animation strikes |
 
 ### Combat and monsters
@@ -195,7 +195,7 @@ recordings.
 | `escorts` | 2 | NPC replacement, catch-up and dismissal in each act |
 | `escortstory` | 1 | Who follows the hero at which step |
 | `escortcatchup` | 1 | Companions keep up with a hero in a hurry |
-| `innleah` | 1 | Leah at the inn (#437) fights the zombies and goes back to her post, facing the way she did |
+| `innleah` | 1 | Leah at the inn (#437) shoots once a second and hardly hurts, leaves a lone Risen alone but runs from two, looks for a clear shot behind a pillar, and goes back to her post, facing the way she did |
 | `escortwinding` | 1 | Leah follows the hero through the Cathedral's corridors, never through a wall, and stops beside him |
 | `adria` | 2 | The right Adria in Act III's armory |
 | `hiddenmarkers` | 1 | Actors that wait for the story stay hidden until then |
@@ -355,6 +355,8 @@ line for what breaks it and fails on any, and `autoplay` and `solo-act.sh` repor
 | `off-navmesh` | A walk from the navmesh ends off it |
 | `desync` | At a new walk, the server has the actor more than 4 units from where the client draws it at the same game tick (every packet carries its tick) |
 | `escort-warp` | A companion is put somewhere else more than 5 units away while a hero within 60 units can see it |
+| `in-place` | An actor that stands idles on, or plays as a loop, an animation that carries a body along (`Anim.PaceOf` above 0: a crawl, a walk, a run) |
+| `glide` | A walk goes with a tag the actor's animation set lacks, or with an animation played in place. An actor whose own walk stays in place, such as a ghost, is left out |
 
 A check that places an actor itself calls `MovementAudit.Stage`.
 

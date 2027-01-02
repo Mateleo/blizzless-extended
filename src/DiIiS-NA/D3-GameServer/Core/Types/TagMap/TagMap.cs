@@ -368,6 +368,13 @@ namespace DiIiS_NA.GameServer.Core.Types.TagMap
 			Int = value;
 		}
 
+		public TagMapEntry(int tag, float value)
+		{
+			Type = 1;
+			TagID = tag;
+			Float = value;
+		}
+
 		internal TagMapEntry(int type, int tagId, int intBits, ScriptFormula formula)
 		{
 			Type = type;
