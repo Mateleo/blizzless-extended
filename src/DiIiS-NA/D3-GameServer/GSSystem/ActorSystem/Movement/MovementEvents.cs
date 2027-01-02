@@ -17,6 +17,9 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Movement
 	{
 		public static System.Action<Actor, Vector3D, Vector3D, MoveCause> Observer;
 
+		// An actor is about to be shown to a hero under this client id. Ids are used again, so the id alone doesn't say who it is.
+		public static System.Action<PlayerSystem.Player, Actor, uint> Shown;
+
 		public static void Note(Actor actor, Vector3D from, Vector3D to, MoveCause cause) => Observer?.Invoke(actor, from, to, cause);
 	}
 }

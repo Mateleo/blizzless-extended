@@ -26,7 +26,8 @@ namespace HeadlessPlay;
 // Teleports, changes of world and powers' movements are told apart by the server's MovementEvents.
 public static class MovementAudit
 {
-    const int DesyncLagTicks = 30;
+    // Messages newer than the one being read may have moved the server's actor on: later than this, don't compare.
+    const int DesyncLagTicks = 6;
     public const float ClientWarp = 15f, SnapSlack = 2.5f, View = 60f, DesyncSlack = 4f, WarpFrom = 5f;
     // Units a tick: how far an actor may have walked while it was not shown.
     const float FastestWalk = 0.5f;
@@ -42,6 +43,8 @@ public static class MovementAudit
     static readonly ConcurrentDictionary<uint, (long Ms, MoveCause Cause)> Notes = new();
     static readonly ConcurrentDictionary<uint, (long Ms, long Tick, Vector3D At)> Gone = new();
     static readonly ConcurrentQueue<Violation> Found = new();
+    // Who each client id stood for, in the order the client is told.
+    static readonly ConcurrentDictionary<(ulong Toon, uint Id), ConcurrentQueue<Actor>> Shown = new();
     static readonly ConcurrentDictionary<string, byte> Keys = new();
     static long _seq;
     public static bool Enabled { get; private set; }
@@ -52,6 +55,7 @@ public static class MovementAudit
     {
         Enabled = true;
         MovementEvents.Observer = OnNote;
+        MovementEvents.Shown = (player, actor, id) => Shown.GetOrAdd((player.Toon.PersistentID, id), _ => new()).Enqueue(actor);
     }
 
     public static long Mark => Interlocked.Read(ref _seq);
@@ -143,6 +147,7 @@ public static class MovementAudit
     {
         var tracks = new Dictionary<uint, Track>();
         var clock = new long[1];
+        foreach (var key in Shown.Keys.Where(k => k.Toon == bot.Toon.PersistentID)) Shown.TryRemove(key, out _);
         return message =>
         {
             if (!Enabled) return;
@@ -157,13 +162,17 @@ public static class MovementAudit
         var now = Now;
         switch (message)
         {
-            case ACDEnterKnownMessage known when known.WorldLocation?.Transform?.Vector3D is { } at:
+            case ACDEnterKnownMessage known:
             {
+                Actor actor = null;
+                if (Shown.TryGetValue((bot.Toon.PersistentID, known.ActorID), out var shown))
+                    while (shown.TryDequeue(out actor) && (int)actor.SNO != known.ActorSNOId) actor = null;
                 var player = bot.Player;
-                if (player?.World == null) return;
-                var gid = player.RevealedObjects.FirstOrDefault(kv => kv.Value == known.ActorID).Key;
-                var actor = gid == 0 ? null : player.World.GetActorByGlobalId(gid);
-                if (actor == null || !Audited(actor)) { tracks.Remove(known.ActorID); return; }
+                if (player?.World == null || actor == null || !Audited(actor) || known.WorldLocation?.Transform?.Vector3D is not { } at)
+                {
+                    tracks.Remove(known.ActorID);
+                    return;
+                }
                 var track = new Track { Actor = actor };
                 track.Stand(at, tick);
                 tracks[known.ActorID] = track;

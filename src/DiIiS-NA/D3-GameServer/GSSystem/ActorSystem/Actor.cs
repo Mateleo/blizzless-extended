@@ -423,15 +423,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 					if (World.GetActorByGlobalId(fol.Key) is Minion minion)
 					{
 						minion.Brain.DeActivate();
-						if (minion.QuestFollower)
-							MoveCompanionOnTeleport(minion);
-						else
-						{
-							Movement.MovementEvents.Note(minion, minion.Position, position, Movement.MoveCause.WithHero);
-							minion._locomotor?.Halt();
-							minion.Position = position;
-							minion.CurrentDestination = position;
-						}
+						MoveCompanionOnTeleport(minion);
 						minion.Brain.Activate();
 					}
 				}
@@ -981,6 +973,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 				// drops every VisualInventoryMessage. A Minion is sent without, so Leah lost her bow by following (#307).
 				if (CarriesBow) msg.Flags |= 0x1;
 
+				Movement.MovementEvents.Shown?.Invoke(player, this, objId);
 				player.InGameClient.SendMessage(msg);
 
 				if (this is not Projectile && this is not Item)

@@ -101,7 +101,7 @@ internal static class LegacyOfCainChecks
             // Nothing for the follower to stop and fight.
             foreach (var monster in town.Actors.Values.OfType<Monster>().Where(m => MovementHelpers.GetDistance(m.Position, from) < 100f).ToList())
                 monster.Destroy();
-            follower.Teleport(from);
+            MovementAudit.Stage(follower, from);
         }
         var off = new List<Vector3D>();
         var arrived = s.WaitUntil(() =>
