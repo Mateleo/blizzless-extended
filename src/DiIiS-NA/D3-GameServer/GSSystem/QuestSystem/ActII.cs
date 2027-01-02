@@ -173,7 +173,10 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				NextStep = 117,
 				OnAdvance = new Action(() => {
 					AddUniqueFollower(Game.GetWorld(WorldSno.caout_town), ActorSno._enchantressnpc);
-					ListenProximity(ActorSno._caout_mine_rope_short, new Advance());
+					// Not by its ropes: a ruined mine that some maps have along the way hangs the same ones.
+					ListenProximity(ActorSno._caoutstingingwinds_illusion_bridge, hero => hero.World.SNO == WorldSno.caout_town &&
+						hero.World.GetActorBySNO(ActorSno._caoutstingingwinds_illusion_bridge) is { } bridge &&
+						PowerSystem.PowerMath.Distance2D(bridge.Position, hero.Position) < 45f, new Advance());
 				})
 			});
 

@@ -517,11 +517,13 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 			var place = world.Players.Values.Any(hero => PowerSystem.PowerMath.Distance2D(hero.Position, escort.Position) < 3f)
 				? PowerSystem.Implementations.MonsterAffixHelpers.WalkableNear(world, escort.Position, 5f, 8f)
 				: escort.Position;
-			var npc = ActorFactory.Create(world, waiting, new TagMap());
+			// Without a marker's conversation list the factory makes a wandering Monster of whoever has no class of their own (Eirena).
+			var npc = ActorFactory.Create(world, waiting, new TagMap()) as InteractiveNPC ?? new InteractiveNPC(world, waiting, new TagMap());
 			npc.RotationW = escort.RotationW;
 			npc.RotationAxis = escort.RotationAxis;
 			DestroyFollower(sno);
-			return world.SpawnMonster(npc, place) as InteractiveNPC;
+			world.SpawnMonster(npc, place);
+			return npc;
 		}
 
 		protected static void RevealStartsHidden(World world, ActorSno sno)
