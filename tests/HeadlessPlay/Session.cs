@@ -34,7 +34,7 @@ public sealed class Bot
     public void Join(int port, int receiveBuffer = 0)
     {
         Bnet = OfflineBattleClient.LogIn(Toon);
-        Client = new BotClient(port, receiveBuffer);
+        Client = new BotClient(port, receiveBuffer) { Observer = MovementAudit.Enabled ? MovementAudit.For(this) : null };
         Client.Join(Toon.D3EntityId.IdLow, Game.GameId);
     }
 

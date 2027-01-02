@@ -112,7 +112,7 @@ namespace DiIiS_NA.GameServer.GSSystem.AISystem.Brains
 				_leftBehind = null;
 				CurrentAction?.Cancel(tickCounter);
 				CurrentAction = null;
-				Body.Teleport(BesideOwner());
+				Body.Teleport(BesideOwner(), MoveCause.CatchUp);
 				Body.RefreshRevealState();
 				return;
 			}

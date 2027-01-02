@@ -113,9 +113,13 @@ nice -n 10 "$dotnet" "$bin/HeadlessPlay.dll" --db "diiis_solo_$$" "$@" --act "$g
     --campaign-trace "$out/trace.jsonl" --log "$out/server.log" autoplay >"$out/run.log" 2>&1 || status=$?
 if [[ ! -s "$out/report.md" ]]; then tail -10 "$out/run.log"; exit 1; fi
 awk '/^OK / {split($2,a,"/"); steps++; if (++seen[a[1]]==1) quests++}
-     /^DONE|^STALL|^FINDING/ {print}
+     /^DONE|^STALL|^FINDING|^MOVEMENT/ {print}
      /^FINDING/ {findings++}
-     END {print quests+0,"quests,",steps+0,"transitions,",findings+0,"playthrough findings"}' "$out/report.md"
+     /^MOVEMENT/ {moves++}
+     END {print quests+0,"quests,",steps+0,"transitions,",findings+0,"playthrough findings,",moves+0,"movement violations"}' "$out/report.md"
+if grep -q '^MOVEMENT ' "$out/report.md"; then
+    status=1
+fi
 if ! grep -q '^DONE ' "$out/report.md"; then
     tail -5 "$out/run.log"
     status=1

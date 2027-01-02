@@ -276,6 +276,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 
 			World?.Leave(this);
 
+			Movement.MovementEvents.Note(this, Position, position, Movement.MoveCause.World);
 			World = world;
 			Position = position;
 
@@ -353,9 +354,10 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 			World.BroadcastIfRevealed(plr => new ACDTranslateSyncMessage { ActorId = DynamicID(plr), Position = Position, Snap = true }, this);
 		}
 
-		public void Teleport(Vector3D position)
+		public void Teleport(Vector3D position, Movement.MoveCause cause = Movement.MoveCause.Teleport)
 		{
 			var from = Position;
+			Movement.MovementEvents.Note(this, from, position, cause);
 			Position = position;
 			CurrentDestination = position;
 			if (this is Player player)
@@ -391,6 +393,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 						!Movement.MovementHelpers.IsWalkableLine(World, companion.Position, position))
 					{
 						var spot = Movement.MovementHelpers.Beside(World, position, angleOffset: slot * 2.1f);
+						Movement.MovementEvents.Note(companion, companion.Position, spot, Movement.MoveCause.WithHero);
 						foreach (var other in World.Players.Values) companion.Unreveal(other);
 						companion.Position = spot;
 						companion.CurrentDestination = spot;
@@ -421,6 +424,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 							MoveCompanionOnTeleport(minion);
 						else
 						{
+							Movement.MovementEvents.Note(minion, minion.Position, position, Movement.MoveCause.WithHero);
 							minion.Position = position;
 							minion.CurrentDestination = position;
 						}

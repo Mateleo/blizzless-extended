@@ -94,12 +94,16 @@ internal static class Autopilot
         }
 
         int findings;
+        readonly long moves = MovementAudit.Mark;
+        int movesReported;
 
         // What the playthrough detectors saw since the last call.
         public void ReportFindings()
         {
             var all = PlaythroughWatch.Findings(game);
             for (; findings < all.Count; findings++) Write($"FINDING {all[findings]}");
+            var wrong = MovementAudit.Since(moves);
+            for (; movesReported < wrong.Count; movesReported++) Write($"MOVEMENT {wrong[movesReported]}");
         }
 
         public bool Play()

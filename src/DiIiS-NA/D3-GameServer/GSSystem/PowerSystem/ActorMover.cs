@@ -46,6 +46,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem
 		public void Move(Vector3D destination, float speed, ACDTranslateNormalMessage baseMessage = null)
 		{
 			if (Target == null || Target.World == null) return;
+			ActorSystem.Movement.MovementEvents.Note(Target, Target.Position, destination, ActorSystem.Movement.MoveCause.Power);
 			_SetupMove(destination, speed);
 			_moveCommand = MoveCommandType.Normal;
 
@@ -63,6 +64,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem
 		public void MoveFixed(Vector3D targetPosition, float speed, ACDTranslateFixedMessage baseMessage = null)
 		{
 			if (Target == null || Target.World == null) return;
+			ActorSystem.Movement.MovementEvents.Note(Target, Target.Position, targetPosition, ActorSystem.Movement.MoveCause.Power);
 			_SetupMove(targetPosition, speed);
 			_moveCommand = MoveCommandType.Fixed;
 
@@ -87,6 +89,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem
 		public void MoveArc(Vector3D destination, float height, float gravity, ACDTranslateArcMessage baseMessage = null)
 		{
 			if (Target == null || Target.World == null) return;
+			ActorSystem.Movement.MovementEvents.Note(Target, Target.Position, destination, ActorSystem.Movement.MoveCause.Power);
 			_SetupArcMove(destination, height, gravity);
 			_moveCommand = MoveCommandType.Arc;
 
@@ -108,6 +111,7 @@ namespace DiIiS_NA.GameServer.GSSystem.PowerSystem
 		{
 			if (Target == null || Target.World == null) return;
 
+			ActorSystem.Movement.MovementEvents.Note(Target, Target.Position, center, ActorSystem.Movement.MoveCause.Power);
 			_curvatureCenter = new Vector3D(center);
 			_curvatureRadius = Math.Max(radius, 0.1f);
 			_angularSpeed = speed / _curvatureRadius;
