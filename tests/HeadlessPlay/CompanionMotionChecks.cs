@@ -231,8 +231,9 @@ internal static class CompanionMotionChecks
 
             ok &= Expect(s.WaitUntil(() => !blockingMayor.Visible && unblockedMayor.Visible && unblockedMayor.IsRevealedToPlayer(p0), Soon),
                 "Part B: unblocked mayor (116077) revealed at 72221/-1");
-            ok &= Expect(unblockedMayor.TryGetDynamicID(p0, out var dyn) &&
-                s.Bot0.Client.MessagesAfter(mark).OfType<ACDEnterKnownMessage>().Any(m => m.ActorID == dyn),
+            // The server has shown it; the message may still be on its way.
+            ok &= Expect(s.WaitUntil(() => unblockedMayor.TryGetDynamicID(p0, out var dyn) &&
+                s.Bot0.Client.MessagesAfter(mark).OfType<ACDEnterKnownMessage>().Any(m => m.ActorID == dyn), Soon),
                 "Part B: client received ACDEnterKnown for unblocked mayor marker");
 
             Thread.Sleep(1000);
