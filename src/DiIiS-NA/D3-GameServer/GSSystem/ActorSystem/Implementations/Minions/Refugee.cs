@@ -58,7 +58,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations.Minions
 			if (distance < SeesShelter) Master = _shelter;
 			else if (Master.World != World && World.Players.Values.MinBy(hero => PowerMath.Distance2D(hero.Position, Position)) is { } other) Master = other;
 			if (Master.World != World) return;
-			if (Master is Player && Brain.CurrentAction is MoveToPointAction walk && PowerMath.Distance2D(Position, Master.Position) < ArmsLength)
+			if (Master is Player && Brain.CurrentAction is MoveAction walk && PowerMath.Distance2D(Position, Master.Position) < ArmsLength)
 			{
 				walk.Cancel(tickCounter);
 				Brain.CurrentAction = null;

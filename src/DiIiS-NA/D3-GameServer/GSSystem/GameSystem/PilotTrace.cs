@@ -90,7 +90,7 @@ public static class PilotTrace
         Add(hero, "hit", new()
         {
             ["dir"] = Owner(attacker) != null ? "out" : "in", ["power"] = power, ["name"] = PowerName(power),
-            ["target"] = target.GlobalID, ["target_sno"] = target.SNO.ToString(), ["dmg"] = Round(damage, 1), ["outcome"] = outcome,
+            ["attacker"] = attacker?.GlobalID ?? 0, ["target"] = target.GlobalID, ["target_sno"] = target.SNO.ToString(), ["dmg"] = Round(damage, 1), ["outcome"] = outcome,
         });
     }
 

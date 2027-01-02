@@ -268,6 +268,7 @@ namespace DiIiS_NA.GameServer.GSSystem.MapSystem
 				actor.Update(tickCounter);
 			}
 			ExpireEffectsOutOfRange(tickCounter, actorsToUpdate);
+			UpdateWalkers(tickCounter);
 
 			BuffManager.Update();
 			PowerManager.Update();
@@ -276,6 +277,31 @@ namespace DiIiS_NA.GameServer.GSSystem.MapSystem
 			{
 				UpdateFlippy(tickCounter);
 			}
+		}
+
+		private readonly List<Locomotor> _walkers = new();
+
+		internal void AddWalker(Locomotor walker)
+		{
+			if (!_walkers.Contains(walker)) _walkers.Add(walker);
+		}
+
+		private void UpdateWalkers(int tickCounter)
+		{
+			foreach (var walker in _walkers.ToArray())
+			{
+				if (walker.Actor.World != this) { walker.Halt(); continue; }
+				try
+				{
+					walker.Update(tickCounter);
+				}
+				catch (Exception e)
+				{
+					Logger.WarnException(e, $"walk of {walker.Actor.SNO} failed: ");
+					walker.Halt();
+				}
+			}
+			_walkers.RemoveAll(walker => !walker.Moving || walker.Actor.World != this);
 		}
 
 		private readonly ConcurrentDictionary<uint, Actor> _effects = new();
@@ -1007,6 +1033,7 @@ namespace DiIiS_NA.GameServer.GSSystem.MapSystem
 
 			Scenes.TryAdd(scene.GlobalID, scene);
 			QuadTree.Insert(scene);
+			_nav?.Forget(scene.Bounds);
 		}
 
 		public void RemoveScene(Scene scene)
@@ -1016,6 +1043,7 @@ namespace DiIiS_NA.GameServer.GSSystem.MapSystem
 
 			Scenes.TryRemove(scene.GlobalID, out _);
 			QuadTree.Remove(scene);
+			_nav?.Forget(scene.Bounds);
 		}
 
 		public Scene GetScene(uint dynamicID)
@@ -1219,6 +1247,35 @@ namespace DiIiS_NA.GameServer.GSSystem.MapSystem
 			return scene.NavMesh.Squares[total];
 		}
 
+		private NavGrid _nav;
+
+		public NavGrid Nav => _nav ??= new NavGrid(this);
+
+		// NavSquareAt over a few scenes found beforehand: filling the path grid asks this for thousands of cells at once.
+		internal bool WalkableIn(IReadOnlyList<Scene> near, float x, float y, out float z)
+		{
+			z = 0f;
+			Scene found = null;
+			foreach (var s in near)
+			{
+				if (!s.Bounds.Contains(x, y)) continue;
+				var scene = s.Parent ?? s;
+				foreach (var subScene in s.Subscenes)
+					if (subScene.Bounds.Contains(x, y)) scene = subScene;
+				if (scene.HasWalkableNavMesh) { found = scene; break; }
+				found ??= scene;
+			}
+			if (found?.NavMesh?.Squares == null) return false;
+			var cx = (int)((x - found.Bounds.Left) / 2.5f);
+			var cy = (int)((y - found.Bounds.Top) / 2.5f);
+			var index = cy * found.NavMesh.SquaresCountX + cx;
+			if (cx < 0 || cy < 0 || cx >= found.NavMesh.SquaresCountX || index >= found.NavMesh.Squares.Count) return false;
+			var square = found.NavMesh.Squares[index];
+			z = square.Z + found.Position.Z;
+			return (square.Flags & DiIiS_NA.Core.MPQ.FileFormats.Scene.NavCellFlags.AllowWalk) != 0 &&
+				(square.Flags & DiIiS_NA.Core.MPQ.FileFormats.Scene.NavCellFlags.NoNavMeshIntersected) == 0;
+		}
+
 		public bool CheckLocationForFlag(Vector3D location, DiIiS_NA.Core.MPQ.FileFormats.Scene.NavCellFlags flags)
 		{
 			var square = NavSquareAt(location, out _);
@@ -1243,9 +1300,10 @@ namespace DiIiS_NA.GameServer.GSSystem.MapSystem
 			CheckLocationForFlag(location, DiIiS_NA.Core.MPQ.FileFormats.Scene.NavCellFlags.AllowWalk) ||
 			CheckLocationForFlag(location, DiIiS_NA.Core.MPQ.FileFormats.Scene.NavCellFlags.AllowProjectile);
 
+		// Sampled as finely as a projectile checks its own way, or a shooter that just came round a corner fires into it.
 		public bool HasClearShot(Vector3D from, Vector3D to)
 		{
-			const float step = 2.5f;
+			const float step = 1f;
 			float dx = to.X - from.X, dy = to.Y - from.Y;
 			var distance = (float)Math.Sqrt(dx * dx + dy * dy);
 			for (var d = step; d < distance - step; d += step)

@@ -24,6 +24,7 @@ namespace DiIiS_NA.GameServer.GSSystem.AISystem.Brains
 		private TickTimer _powerDelay;
 		private Actor _target { get; set; }
 		private bool LootLegendaries { get; set; }
+		private Follow _follow;
 
 		public struct Cooldown
 		{
@@ -123,20 +124,12 @@ namespace DiIiS_NA.GameServer.GSSystem.AISystem.Brains
 					if (targets.Count != 0 && PowerMath.Distance2D(Body.Position, (Body as Minion).Master.Position) < 80f)
 					{
 						_target = targets.First();
-						CurrentAction = new MoveToPointAction(Body, _target.Position);
+						CurrentAction = new MoveAction(Body, _target.Position);
 					}
 					else
 					{
-						var distToMaster = PowerMath.Distance2D(Body.Position, (Body as Minion).Master.Position);
-						if ((distToMaster > 8f) || (distToMaster < 3f))
-						{
-							var Rand = FastRandom.Instance;
-							var position = (Body as Minion).Master.Position;
-							float angle = (float)(Rand.NextDouble() * Math.PI * 2);
-							float radius = 3f + (float)Rand.NextDouble() * (8f - 3f);
-							var near = new Vector3D(position.X + (float)Math.Cos(angle) * radius, position.Y + (float)Math.Sin(angle) * radius, position.Z);
-							CurrentAction = new MoveToPointAction(Body, near);
-						}
+						_follow ??= new Follow(Body, false);
+						_follow.Think(this, (Body as Minion).Master, 80f, tickCounter);
 					}
 				}
 			}

@@ -19,6 +19,7 @@ using DiIiS_NA.GameServer.GSSystem.PowerSystem;
 using DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations;
 using DiIiS_NA.GameServer.GSSystem.PowerSystem.Implementations.MonsterSkills;
 using DiIiS_NA.GameServer.GSSystem.TickerSystem;
+using DiIiS_NA.GameServer.Core.Types.Math;
 using DiIiS_NA.GameServer.MessageSystem;
 
 namespace DiIiS_NA.GameServer.GSSystem.AISystem.Brains
@@ -139,10 +140,7 @@ namespace DiIiS_NA.GameServer.GSSystem.AISystem.Brains
                 }
 
                 _feared = true;
-                CurrentAction = new MoveToPointWithPathfindAction(
-                    Body,
-                    PowerContext.RandomDirection(Body.Position, 3f, 8f)
-                );
+                CurrentAction = new MoveAction(Body, FleeSpot(Body));
                 return;
             }
 
@@ -225,28 +223,8 @@ namespace DiIiS_NA.GameServer.GSSystem.AISystem.Brains
                         PresetPowers[powerToUse] = new Cooldown
                             { CooldownTimer = new SecondsTickTimer(Body.World.Game, 10f), CooldownTime = 10f };
                 }
-                else if (Body.WalkSpeed != 0)
-                {
-                    if (Body.SNO.IsWoodwraithOrWasp())
-                    {
-                        _logger.Trace(
-                            $"{GetType().Name} $[underline white]${nameof(MoveToPointAction)}$[/]$ to target $[white]${Target.ActorType}$[/]$ [{Target.Position}]");
-                        CurrentAction = new MoveToPointAction(
-                            Body, Target.Position
-                        );
-                    }
-                    else if (MoveToTargetWithPathfindAction.CanChase(Body))
-                    {
-                        _logger.Trace(
-                            $"{GetType().Name} {nameof(MoveToTargetWithPathfindAction)} to target [{Target.ActorType}] {Target.SNO.ToString()}");
-                        CurrentAction = new MoveToTargetWithPathfindAction(
-                            Body,
-                            Target,
-                            attackRange + Target.ActorData.Cylinder.Ax2,
-                            powerToUse
-                        );
-                    }
-                }
+                else if (Body.WalkSpeed != 0 && CanChase(Body))
+                    CurrentAction = Chase(Target, attackRange, powerToUse);
                 else
                 {
                     var selectedPower = Body.SNO switch
@@ -387,57 +365,89 @@ namespace DiIiS_NA.GameServer.GSSystem.AISystem.Brains
                             };
                     }
                     else if (Body.WalkSpeed != 0)
-                    {
-                        if (Body.SNO.IsWoodwraithOrWasp())
-                        {
-                            _logger.Trace(
-                                $"{GetType().Name} {nameof(MoveToPointAction)} to target [{Target.Position}]");
-
-                            CurrentAction = new MoveToPointAction(
-                                Body, Target.Position
-                            );
-                        }
-                        else
-                        {
-                            _logger.Trace(
-                                $"{GetType().Name} {nameof(MoveToTargetWithPathfindAction)} to target [{Target.ActorType}] {Target.SNO.ToString()}");
-
-                            CurrentAction = new MoveToTargetWithPathfindAction(
-                                Body,
-                                Target,
-                                attackRange + Target.ActorData.Cylinder.Ax2,
-                                powerToUse
-                            );
-                        }
-                    }
+                        CurrentAction = Chase(Target, attackRange, powerToUse);
                 }
             }
 
-            else
-            {
-                if (Body.Position != Body.CheckPointPosition)
-                    CurrentAction = new MoveToPointWithPathfindAction(Body, Body.CheckPointPosition);
-            }
+            else if (Body.WalkSpeed != 0 && MovementHelpers.GetDistance(Body.Position, Body.CheckPointPosition) > 2f)
+                CurrentAction = new MoveAction(Body, Body.CheckPointPosition);
         }
 
-        public static Core.Types.Math.Vector3D RandomPossibleDirection(Core.Types.Math.Vector3D position,
-            float minRadius, float maxRadius, MapSystem.World world)
-        {
-            float angle = (float)(FastRandom.Instance.NextDouble() * Math.PI * 2);
-            float radius = minRadius + (float)FastRandom.Instance.NextDouble() * (maxRadius - minRadius);
-            Core.Types.Math.Vector3D point = null;
-            int tryC = 0;
-            while (tryC < 100)
-            {
-                point = new Core.Types.Math.Vector3D(position.X + (float)Math.Cos(angle) * radius,
-                    position.Y + (float)Math.Sin(angle) * radius,
-                    position.Z);
-                if (world.CheckLocationForFlag(point, DiIiS_NA.Core.MPQ.FileFormats.Scene.NavCellFlags.AllowWalk))
-                    break;
-                tryC++;
-            }
+        private const float NeighbourRange = 15f;
+        private const float ChaseRange = 60f;
 
-            return point;
+        // An ordinary monster walks after a hero within ChaseRange, or packs would stream in from off the screen. A boss, a
+        // wave of the quest and a monster that was hit come from as far as they look.
+        public static bool CanChase(Actor owner)
+        {
+            var far = owner is Boss || owner.Attributes[GameAttributes.Quest_Monster] ||
+                owner is Monster { Brain: MonsterBrain { AttackedBy: not null } };
+            var range = far ? Math.Max(ChaseRange, GameModsConfig.Instance.Monster.LookupRange) : ChaseRange;
+            return owner.GetObjectsInRange<Player>(range).Count != 0;
+        }
+
+        // Walks up to the target: a blow from its side, a shot from where no wall is in the way.
+        public MoveAction Chase(Actor target, float attackRange, int power)
+        {
+            var reach = attackRange + target.ActorData.Cylinder.Ax2;
+            var script = PowerLoader.CreateImplementationForPowerSNO(power);
+            script.User = Body;
+            var shoots = script is SingleProjectileSkill && Body is not Boss && attackRange - Body.ActorData.Cylinder.Ax2 > 15f;
+            var contact = Body.ActorData.Cylinder.Ax2 + target.ActorData.Cylinder.Ax2;
+            var approach = shoots ? contact : StopDistance(contact, reach);
+            bool Ready() => shoots
+                ? PowerMath.Distance2D(Body.Position, target.Position) < reach && !ShotIsBlocked(Body, script, target, attackRange)
+                : PowerMath.Distance2D(Body.Position, target.Position) < approach + 0.3f;
+            return new MoveAction(Body, target, approach, goalOf: () => ContactSpot(Body, target, approach))
+            {
+                Until = () => Ready() || !CanChase(Body),
+                Arrived = () =>
+                {
+                    if (Ready() && !target.Dead && target.World == Body.World) FastAttack(target, power);
+                },
+            };
+        }
+
+        // How far from the target's middle a blow is struck: side by side, a step inside the reach, never inside the target.
+        // Half the reach put a big monster with a short blow, such as a Savage Beast, inside the hero (#522).
+        public static float StopDistance(float contact, float reach) => Math.Max(contact, Math.Min(reach - 0.5f, contact + 1f));
+
+        // Where to stand to strike: on the side it comes from, turned aside from where other monsters stand or are going,
+        // so that a pack spreads around its target instead of queuing in one spot (#269).
+        public static Vector3D ContactSpot(Actor body, Actor target, float reach)
+        {
+            var distance = PowerMath.Distance2D(body.Position, target.Position);
+            if (distance > reach + 20f) return target.Position;
+            var ring = Math.Max(reach - 0.5f, body.ActorData.Cylinder.Ax2 + target.ActorData.Cylinder.Ax2);
+            var others = body.GetObjectsInRange<Monster>(distance + NeighbourRange)
+                .Where(other => other != body && !other.Dead && other.Visible)
+                .Select(other => (At: other.Walking ? other.Locomotor.Destination : other.Position,
+                    Spacing: body.ActorData.Cylinder.Ax2 + other.ActorData.Cylinder.Ax2))
+                .ToList();
+            var baseAngle = distance > 0.1f ? MovementHelpers.GetFacingAngle(target.Position, body.Position) : 0f;
+            Vector3D best = null;
+            var bestCrowd = float.MaxValue;
+            foreach (var turn in new[] { 0f, 0.45f, -0.45f, 0.9f, -0.9f, 1.35f, -1.35f })
+            {
+                var angle = baseAngle + turn;
+                var spot = new Vector3D(target.Position.X + MathF.Cos(angle) * ring, target.Position.Y + MathF.Sin(angle) * ring, target.Position.Z);
+                if (!body.World.Nav.Walkable(spot)) continue;
+                var crowd = others.Select(o => MathF.Max(0f, o.Spacing - PowerMath.Distance2D(o.At, spot))).Append(0f).Max();
+                if (crowd <= 0f) return spot;
+                if (crowd < bestCrowd) { bestCrowd = crowd; best = spot; }
+            }
+            return best ?? target.Position;
+        }
+
+        // A feared monster runs a few steps, somewhere it can go.
+        public static Vector3D FleeSpot(Actor body)
+        {
+            for (var tries = 0; tries < 8; tries++)
+            {
+                var spot = PowerContext.RandomDirection(body.Position, 3f, 8f);
+                if (body.World.Nav.LineClear(body.Position, spot, 0f)) return spot;
+            }
+            return body.Position;
         }
 
         // Only what flies is stopped by a wall. A boss's arena is his own business.

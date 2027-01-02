@@ -277,6 +277,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 			World?.Leave(this);
 
 			Movement.MovementEvents.Note(this, Position, position, Movement.MoveCause.World);
+			_locomotor?.Halt();
 			World = world;
 			Position = position;
 
@@ -358,6 +359,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 		{
 			var from = Position;
 			Movement.MovementEvents.Note(this, from, position, cause);
+			_locomotor?.Halt();
 			Position = position;
 			CurrentDestination = position;
 			if (this is Player player)
@@ -1465,78 +1467,38 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 
 		#region movement
 
+		private Movement.Locomotor _locomotor;
+
+		public Movement.Locomotor Locomotor => _locomotor ??= new Movement.Locomotor(this);
+
+		// Something else moves the actor now: a power, a push, a teleport.
+		public void HaltWalk() => _locomotor?.Halt();
+
+		public bool Walking => _locomotor?.Moving == true;
+
+		public bool IsWalkingScripted => _locomotor is { Moving: true, Scripted: true };
+
+		// A scripted walk along the navmesh; the way it faces is the way it goes.
 		public void Move(Vector3D point, float facingAngle, float? speed = null)
 		{
 			CurrentDestination = point;
-			if (point == Position) return;
-			SetFacingRotation(facingAngle);
-
-			int aniTag;
-			if (AnimationSet == null)
-				aniTag = -1;
-			else if (speed != null)
-				aniTag = Gait(speed.Value);
-			else if (AnimationSet.TagExists(DiIiS_NA.Core.MPQ.FileFormats.AnimationTags.Walk) && !(this is Minion) && !(this is Hireling))
-				aniTag = AnimationSet.GetAnimationTag(DiIiS_NA.Core.MPQ.FileFormats.AnimationTags.Walk);
-			else if (AnimationSet.TagExists(DiIiS_NA.Core.MPQ.FileFormats.AnimationTags.Run))
-				aniTag = AnimationSet.GetAnimationTag(DiIiS_NA.Core.MPQ.FileFormats.AnimationTags.Run);
-			else
-				aniTag = -1;
-			World?.BroadcastIfRevealed(plr => new ACDTranslateNormalMessage
-			{
-				ActorId = DynamicID(plr),
-				Position = point,
-				Angle = facingAngle,
-				SnapFacing = false,
-				MovementSpeed = speed ?? WalkSpeed,
-				MoveFlags = 0,
-				AnimationTag = aniTag
-			}, this);
+			if (World == null || Movement.MovementHelpers.GetDistance(Position, point) < 0.1f) return;
+			Locomotor.Go(point, speed ?? 0f, scripted: true);
 		}
 
-		private int Gait(float speed)
-		{
-			if (AnimationSet == null) return -1;
-			foreach (var gait in speed >= 0.2f
-				? new[] { DiIiS_NA.Core.MPQ.FileFormats.AnimationTags.Run, DiIiS_NA.Core.MPQ.FileFormats.AnimationTags.Walk }
-				: new[] { DiIiS_NA.Core.MPQ.FileFormats.AnimationTags.Walk, DiIiS_NA.Core.MPQ.FileFormats.AnimationTags.Run })
-				if (AnimationSet.TagExists(gait)) return AnimationSet.GetAnimationTag(gait);
-			return -1;
-		}
-
-		public int MoveScripted(Vector3D dest, float facingAngle, float speed, int animationTag = -1, int maxTicksToWalk = 0)
+		// A scripted walk; a facing away from the way it goes walks it backwards. Returns the ticks it takes.
+		public int MoveScripted(Vector3D dest, float facingAngle, float speed, int animationTag = -1)
 		{
 			if (speed <= 0f) speed = WalkSpeed;
-			float distance = Movement.MovementHelpers.GetDistance(Position, dest);
-			if (World == null || distance < 0.1f || speed <= 0f) return 0;
-
-			if (animationTag == -1) animationTag = Gait(speed);
-
-			SetFacingRotation(facingAngle);
-			World.BroadcastIfRevealed(plr => new ACDTranslateNormalMessage
-			{
-				ActorId = DynamicID(plr),
-				Position = dest,
-				Angle = facingAngle,
-				SnapFacing = false,
-				MovementSpeed = speed,
-				MoveFlags = 0,
-				AnimationTag = animationTag,
-				MaxTicksToWalk = maxTicksToWalk > 0 ? maxTicksToWalk : null
-			}, this);
-			CurrentDestination = dest;
-			Position = dest;
-			var ticks = (int)Math.Ceiling(distance / speed);
-			_scriptedWalkEnd = World.Game.TickCounter + ticks;
-			return ticks;
+			if (World == null || Movement.MovementHelpers.GetDistance(Position, dest) < 0.1f || speed <= 0f) return 0;
+			var ahead = Movement.MovementHelpers.GetFacingAngle(Position, dest);
+			var turn = MathF.Abs(MathF.IEEERemainder(facingAngle - ahead, MathF.PI * 2f));
+			Locomotor.Go(dest, speed, animation: animationTag, facing: turn > 0.3f ? facingAngle : null, scripted: true);
+			return Movement.Locomotor.TicksFor(Locomotor.PlannedLength, speed);
 		}
 
-		private int _scriptedWalkEnd;
-
-		public bool IsWalkingScripted => World != null && World.Game.TickCounter < _scriptedWalkEnd;
-
-		public int MoveScripted(Vector3D dest, float speed, int animationTag = -1, int maxTicksToWalk = 0) =>
-			MoveScripted(dest, Movement.MovementHelpers.GetFacingAngle(Position, dest), speed, animationTag, maxTicksToWalk);
+		public int MoveScripted(Vector3D dest, float speed, int animationTag = -1) =>
+			MoveScripted(dest, Movement.MovementHelpers.GetFacingAngle(Position, dest), speed, animationTag);
 
 		public void MoveSnapped(Vector3D point, float facingAngle)
 		{

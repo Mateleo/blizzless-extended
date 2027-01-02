@@ -28,8 +28,7 @@ namespace DiIiS_NA.GameServer.GSSystem.AISystem.Brains
 		private bool Feared = false;
 		private Actor _target { get; set; }
 		private bool _warnedNoPowers;
-		private TickTimer _noWayRetry;
-		private TickTimer _leftBehind;
+		private Follow _follow;
 
 		public struct Cooldown
 		{
@@ -103,10 +102,7 @@ namespace DiIiS_NA.GameServer.GSSystem.AISystem.Brains
 						CurrentAction = null;
 					}
 					Feared = true;
-					CurrentAction = new MoveToPointWithPathfindAction(
-						Body,
-						PowerContext.RandomDirection(Body.Position, 3f, 8f)
-					);
+					CurrentAction = new MoveAction(Body, MonsterBrain.FleeSpot(Body));
 					return;
 				}
 				else return;
@@ -114,37 +110,14 @@ namespace DiIiS_NA.GameServer.GSSystem.AISystem.Brains
 			else
 				Feared = false;
 
+			var master = (Body as Minion).Master;
 			var leash = (Body as Minion).QuestFollower ? Minion.EscortLeash : 80f;
-			if (Body is Minion { QuestFollower: true } escort && escort.Master.World == Body.World)
+			_follow ??= new Follow(Body, (Body as Minion).QuestFollower);
+			if (PowerMath.Distance2D(Body.Position, master.Position) > leash && CurrentAction is PowerAction ||
+				CurrentAction is MoveAction { Goal: var chased } && PowerMath.Distance2D(chased, master.Position) > leash)
 			{
-				var goal = escort.Master.Position;
-				var distance = MovementHelpers.GetDistance(Body.Position, goal);
-				if (distance <= leash) _leftBehind = null;
-				// A hero who outruns the escort, or is behind a closed door. The second's grace lets it run a short gap down.
-				else if ((_leftBehind ??= new SecondsTickTimer(Body.World.Game, 1f)).TimedOut)
-				{
-					_leftBehind = null;
-					CurrentAction?.Cancel(tickCounter);
-					CurrentAction = null;
-					Body.Teleport(BesideMaster(), MoveCause.CatchUp);
-					Body.RefreshRevealState();
-					return;
-				}
-				if (distance > leash && CurrentAction is PowerAction or MoveToTargetWithPathfindAction)
-				{
-					CurrentAction.Cancel(tickCounter);
-					CurrentAction = null;
-				}
-				if (CurrentAction is MoveToPointAction move && MovementHelpers.GetDistance(move.Goal, goal) > 16f)
-				{
-					move.Cancel(tickCounter);
-					CurrentAction = null;
-				}
-				if (CurrentAction == null && distance > 20f && _noWayRetry is not { TimedOut: false })
-				{
-					if (WalkTo(BesideMaster())) return;
-					_noWayRetry = new SecondsTickTimer(Body.World.Game, 1f);
-				}
+				CurrentAction.Cancel(tickCounter);
+				CurrentAction = null;
 			}
 
 			if (CurrentAction == null)
@@ -169,7 +142,8 @@ namespace DiIiS_NA.GameServer.GSSystem.AISystem.Brains
 					int powerToUse = targets.Count != 0 ? PickPowerToUse() : -1;
 					float attackRange = powerToUse > 0 ? AttackRange(powerToUse) : 0f;
 					targets.RemoveAll(t => !CanAttack(t, attackRange));
-					if (targets.Count != 0 && PowerMath.Distance2D(Body.Position, (Body as Minion).Master.Position) < leash)
+					var fightWithin = (Body as Minion).QuestFollower ? Follow.FightWithin : leash;
+					if (targets.Count != 0 && PowerMath.Distance2D(Body.Position, (Body as Minion).Master.Position) < fightWithin)
 					{
 						var elite = targets.FirstOrDefault(target => target is Champion or Rare or RareMinion);
 						var sentAt = (Body as Minion).PriorityTarget;
@@ -196,59 +170,20 @@ namespace DiIiS_NA.GameServer.GSSystem.AISystem.Brains
 							}
 							else
 							{
-								Logger.Trace("$[underline white]$MoveToTargetWithPathfindAction$[/]$ to target");
-								CurrentAction = new MoveToTargetWithPathfindAction(
-									Body,
-									_target,
-									attackRange + _target.ActorData.Cylinder.Ax2
-								);
+								var reach = attackRange + _target.ActorData.Cylinder.Ax2;
+								var target = _target;
+								CurrentAction = new MoveAction(Body, target, reach, goalOf: () => MonsterBrain.ContactSpot(Body, target, reach));
 							}
 						}
 					}
 					else
-					{
-						var distToMaster = PowerMath.Distance2D(Body.Position, (Body as Minion).Master.Position);
-						var escorting = Body is Minion { QuestFollower: true };
-						if (distToMaster > 8f || (distToMaster < 1.5f && escorting) || (distToMaster < 3f && !escorting))
-						{
-							var Rand = FastRandom.Instance;
-							var position = (Body as Minion).Master.Position;
-							float angle = (float)(Rand.NextDouble() * Math.PI * 2);
-							float radius = 3.5f + (float)Rand.NextDouble() * (7.5f - 3.5f);
-							var near = new Vector3D(position.X + (float)Math.Cos(angle) * radius, position.Y + (float)Math.Sin(angle) * radius, position.Z);
-							if (!escorting)
-								CurrentAction = new MoveToPointAction(Body, near);
-							else if (distToMaster < 1.5f)
-							{
-								var aside = BesideMaster();
-								if (MovementHelpers.GetDistance(aside, position) >= 1.5f) WalkTo(aside);
-							}
-							else
-							{
-								var dest = MovementHelpers.IsWalkableLine(Body.World, position, near)
-									? MovementHelpers.OnGround(Body.World, near)
-									: BesideMaster();
-								WalkTo(dest);
-							}
-						}
-					}
+						_follow.Think(this, master, leash, tickCounter);
 				}
+				else
+					_follow.Think(this, master, leash, tickCounter);
 			}
-		}
-
-		// On the side the escort comes from if there is floor, never inside the hero.
-		private Vector3D BesideMaster() =>
-			MovementHelpers.Beside(Body.World, (Body as Minion).Master.Position, Body.Position);
-
-		private bool WalkTo(Vector3D goal)
-		{
-			// An escort with no floor under it has none to keep to: it walks straight back.
-			var path = MovementHelpers.IsWalkableLine(Body.World, Body.Position, Body.Position)
-				? MovementHelpers.FindPath(Body.World, Body.Position, goal)
-				: new[] { goal };
-			if (path == null) return false;
-			CurrentAction = new MoveToPointAction(Body, path[0]) { Goal = goal };
-			return true;
+			else if (!(CurrentAction is MoveAction && !_follow.Walking(this)))
+				_follow.Think(this, master, leash, tickCounter);
 		}
 
 		protected virtual int PickPowerToUse()

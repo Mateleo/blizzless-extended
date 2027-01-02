@@ -1,75 +1,98 @@
 using System;
-using System.Reflection;
-using System.Runtime.CompilerServices;
+using System.Linq;
 using DiIiS_NA.GameServer.Core.Types.Math;
-using DiIiS_NA.GameServer.GSSystem.ActorSystem;
 using DiIiS_NA.GameServer.GSSystem.ActorSystem.Movement;
 using DiIiS_NA.GameServer.GSSystem.AISystem.Brains;
-using DiIiS_NA.GameServer.GSSystem.GameSystem;
-using DiIiS_NA.GameServer.GSSystem.MapSystem;
 using DiIiS_NA.GameServer.GSSystem.PowerSystem;
 
 static class MovementChecks
 {
     public static void Run(Action<string, Action> check)
     {
-        check("a walk step puts the monster where the client walks it, tick by tick", () =>
+        check("a walk across an open room is one straight leg", () =>
         {
-            var (game, monster) = Fixture(new Vector3D(0, 0, 0), 0.65f);
-            var step = new WalkStep(monster, new Vector3D(0, 19.5f, 0));
-            SetTick(game, 15);
-            step.Follow();
-            Assert(Near(monster.Position, 0, 9.75f), $"Half way it was at {monster.Position.X}, {monster.Position.Y}");
-            SetTick(game, 45);
-            step.Follow();
-            Assert(Near(monster.Position, 0, 19.5f), "It walked past the end of the step");
+            var grid = Grid(
+                "..........",
+                "..........",
+                "..........");
+            var path = grid.Plan(At(0, 1), At(9, 1), 1f, 1);
+            Assert(path.Complete && path.Corners.Length == 1 && Near(path.Corners[0], At(9, 1)), $"It took {Describe(path)}");
         });
 
-        check("a get-hit pause during a step does not leave the monster at the step's start", () =>
+        check("a walk goes around a wall through its gap, never through it", () =>
         {
-            var (game, monster) = Fixture(new Vector3D(395.2f, 2010.1f, 0), 0.65f);
-            var step = new WalkStep(monster, new Vector3D(398.4f, 2028.8f, 0));
-            monster.WalkSpeed = 0f;
-            SetTick(game, 30);
-            step.Finish();
-            Assert(Near(monster.Position, 398.4f, 2028.8f), $"It stayed at {monster.Position.X}, {monster.Position.Y}");
+            var grid = Grid(
+                "..........",
+                "....#.....",
+                "....#.....",
+                "....#.....",
+                "....#.....");
+            var from = At(1, 3);
+            var path = grid.Plan(from, At(8, 3), 1f, 1);
+            Assert(path.Complete && path.Corners.Length is >= 2 and <= 3, $"It took {Describe(path)}");
+            AssertClear(grid, from, path);
         });
 
-        check("a walk step gives way when something else moves the monster", () =>
+        check("a walker keeps its radius from walls where the way is wide", () =>
         {
-            var (game, monster) = Fixture(new Vector3D(0, 0, 0), 0.65f);
-            var step = new WalkStep(monster, new Vector3D(0, 19.5f, 0));
-            SetTick(game, 6);
-            step.Follow();
-            monster.Position = new Vector3D(-10, 0, 0);
-            SetTick(game, 12);
-            step.Follow();
-            step.Finish();
-            Assert(Near(monster.Position, -10, 0), "The walk pulled the monster out of its knockback");
+            var grid = Grid(
+                "##########",
+                "..........",
+                "..........",
+                "..........",
+                "..........",
+                "..........",
+                "##########");
+            var path = grid.Plan(At(0, 1), At(9, 1), 2.5f, 1);
+            Assert(path.Complete, $"It found no way: {Describe(path)}");
+            foreach (var corner in path.Corners.SkipLast(1))
+                Assert(grid.Clearance(corner) >= 2f, $"A corner at ({corner.X}, {corner.Y}) hugs the wall");
         });
 
-        check("a chasing monster steps beside the one already standing there", () =>
+        check("a narrow door is taken when it is the only way", () =>
         {
-            var goal = new Vector3D(20, 0, 0);
-            var steps = new[] { new Vector3D(20, 6, 0), new Vector3D(20, 0, 0), new Vector3D(20, -12, 0) };
-            var free = MoveToTargetWithPathfindAction.RankSteps(steps, new Vector3D(0, 0, 0), new Vector3D(25, 0, 0), goal, Array.Empty<(Vector3D, float)>());
-            Assert(Near(free[0], 20, 0), "With nobody around it didn't take the straight step");
-            var taken = MoveToTargetWithPathfindAction.RankSteps(steps, new Vector3D(0, 0, 0), new Vector3D(25, 0, 0), goal, new[] { (goal, 5f) });
-            Assert(Near(taken[0], 20, 6), $"It stepped to {taken[0].X}, {taken[0].Y}");
+            var grid = Grid(
+                "....#.....",
+                "....#.....",
+                ".........",
+                "....#.....",
+                "....#.....");
+            var from = At(1, 0);
+            var path = grid.Plan(from, At(8, 4), 3f, 1);
+            Assert(path.Complete, $"A big walker found no way through the door: {Describe(path)}");
+            AssertClear(grid, from, path);
         });
 
-        check("in a crowd a chasing monster takes the step that overlaps least", () =>
+        check("a walk to a closed room ends as near as it gets, marked incomplete", () =>
         {
-            var steps = new[] { new Vector3D(0, 0, 0), new Vector3D(0, 4, 0) };
-            var ranked = MoveToTargetWithPathfindAction.RankSteps(steps, new Vector3D(-20, 0, 0), new Vector3D(5, 0, 0), new Vector3D(0, 0, 0), new[] { (new Vector3D(0, 0, 0), 6f) });
-            Assert(ranked.Count == 2 && Near(ranked[0], 0, 4), "It chose the step inside the other monster");
+            var grid = Grid(
+                "..........",
+                "......###.",
+                "......#.#.",
+                "......###.");
+            var path = grid.Plan(At(0, 2), At(7, 2), 1f, 1);
+            Assert(!path.Complete && path.Corners.Length > 0 && PowerMath.Distance2D(path.Corners[^1], At(7, 2)) < 6f, $"It took {Describe(path)}");
         });
 
-        check("a crowded monster doesn't step away from the hero", () =>
+        check("a long wall is walked around, as a monster does to reach a hero behind it", () =>
         {
-            var steps = new[] { new Vector3D(6.8f, 1.8f, 0), new Vector3D(1.8f, 6.8f, 0) };
-            var ranked = MoveToTargetWithPathfindAction.RankSteps(steps, new Vector3D(0, 0, 0), new Vector3D(10, 0, 0), new Vector3D(7, 0, 0), new[] { (steps[0], 4f) });
-            Assert(ranked.Count == 2 && Near(ranked[0], 6.8f, 1.8f), "It walked away to avoid the crowd");
+            var rows = Enumerable.Range(0, 30).Select(y => y == 15 ? new string('#', 28) + ".." : new string('.', 30)).ToArray();
+            var grid = Grid(rows);
+            var from = At(2, 10);
+            var path = grid.Plan(from, At(2, 20), 1f, 1);
+            Assert(path.Complete && path.Corners.Length <= 4, $"It took {Describe(path)}");
+            AssertClear(grid, from, path);
+        });
+
+        check("a big monster with a short blow stops at the hero's side, not inside him (#522)", () =>
+        {
+            // A Savage Beast (radius 5, blow 3) after a Wizard (radius 1.8).
+            var stop = MonsterBrain.StopDistance(5f + 1.8f, 5f + 3f + 1.8f);
+            Assert(stop >= 6.8f && stop < 9.8f, $"It stopped {stop} units from the hero's middle");
+            var zombie = MonsterBrain.StopDistance(1.3f + 1.8f, 1.3f + 3f + 1.8f);
+            Assert(zombie >= 3.1f && zombie <= 4.1f, $"A zombie stopped {zombie} units from the hero's middle");
+            var tiny = MonsterBrain.StopDistance(6f, 3f);
+            Assert(tiny >= 6f, $"A monster whose reach is shorter than the bodies stopped {tiny} units away, inside the hero");
         });
 
         check("a ranged ally runs off from a monster that closes in, well out of its reach", () =>
@@ -100,37 +123,32 @@ static class MovementChecks
         });
     }
 
-    static (Game, Actor) Fixture(Vector3D position, float walkSpeed)
+    // One character a 2.5-unit cell: '#' is a wall, anything else floor. Outside the drawing is wall.
+    static NavGrid Grid(params string[] rows) => new(_ => (float x, float y, out float z) =>
     {
-        var game = Empty<Game>();
-        var world = Empty<World>();
-        SetField(world, "<Game>k__BackingField", game);
-        var monster = Empty<EffectActor>();
-        monster.World = world;
-        monster.Position = position;
-        monster.WalkSpeed = walkSpeed;
-        return (game, monster);
+        z = 0f;
+        int cx = NavGrid.ToCell(x), cy = NavGrid.ToCell(y);
+        return cy >= 0 && cy < rows.Length && cx >= 0 && cx < rows[cy].Length && rows[cy][cx] != '#';
+    });
+
+    static Vector3D At(int x, int y) => new(NavGrid.Center(x), NavGrid.Center(y), 0);
+
+    static bool Near(Vector3D a, Vector3D b) => PowerMath.Distance2D(a, b) < 0.01f;
+
+    static string Describe(NavPath path) =>
+        $"{(path.Complete ? "complete" : "incomplete")}: " + string.Join(" -> ", path.Corners.Select(c => $"({c.X:0.#}, {c.Y:0.#})"));
+
+    static void AssertClear(NavGrid grid, Vector3D from, NavPath path)
+    {
+        foreach (var corner in path.Corners)
+        {
+            Assert(grid.LineClear(from, corner, 0f), $"The leg ({from.X:0.#}, {from.Y:0.#}) -> ({corner.X:0.#}, {corner.Y:0.#}) crosses a wall");
+            from = corner;
+        }
     }
-
-    static void SetTick(Game game, int tick) => SetField(game, "_tickCounter", tick);
-
-    static bool Near(Vector3D v, float x, float y) => Math.Abs(v.X - x) < 0.01f && Math.Abs(v.Y - y) < 0.01f;
 
     static void Assert(bool condition, string message)
     {
         if (!condition) throw new Exception(message);
-    }
-
-    static T Empty<T>() => (T)RuntimeHelpers.GetUninitializedObject(typeof(T));
-    static void SetField(object target, string name, object value)
-    {
-        for (var type = target.GetType(); type != null; type = type.BaseType)
-        {
-            var field = type.GetField(name, BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
-            if (field == null) continue;
-            field.SetValue(target, value);
-            return;
-        }
-        throw new Exception("Missing fixture field " + name);
     }
 }

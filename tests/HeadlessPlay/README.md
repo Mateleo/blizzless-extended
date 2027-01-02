@@ -112,6 +112,7 @@ recordings.
 | `haedrigleads` | 1 | After "Follow me" Haedrig runs to the cellar, opens it, climbs down and fights beside the hero (72221/43) |
 | `necromancerskills` | 1 | Every Necromancer attack, with each rune, hurts and costs what the client's tooltip says; Essence starts full and survives a change of world |
 | `monsterfreeze` | 1 | Non-boss monsters end `PowerAction` when out of reach, ranged monsters fire at 30–40 u, stopped walks do not start `FastAttack`, stationary monsters wait cleanly, and Nigel's gang reaches the Old Mill yard (`72738/92`) |
+| `wallchase` | 1 | A Risen behind a wall walks round it to the hero and strikes |
 | `monsterreach` | 1 | A zombie's blow lands within 3 units of the hero's side and not beyond, six of them all find room to strike, an archer behind a wall comes round it before shooting, and an arrow past the hero misses |
 | `monstermath` | 1 | Damage and life of 17 monsters at six levels and five difficulties, worked out by hand from the tables, against the life a hero loses; armor and resistance, party sizes, and a real fight with three Risen on Normal and Hard |
 | `walkpull` | 1 | A bot pulled by Vortex on its way still arrives |
@@ -192,6 +193,8 @@ recordings.
 | `escorts` | 2 | NPC replacement, catch-up and dismissal in each act |
 | `escortstory` | 1 | Who follows the hero at which step |
 | `escortcatchup` | 1 | Companions keep up with a hero in a hurry |
+| `innleah` | 1 | Leah at the inn (#437) fights the zombies and goes back to her post, facing the way she did |
+| `escortwinding` | 1 | Leah follows the hero through the Cathedral's corridors, never through a wall, and stops beside him |
 | `adria` | 2 | The right Adria in Act III's armory |
 | `hiddenmarkers` | 1 | Actors that wait for the story stay hidden until then |
 | `endgameactors` | 1 | No Adventure Mode actor in the campaign, and the other way round |
@@ -333,6 +336,25 @@ with the rule, quest and step, actor SNO, world and position. A finding does not
 A known and explained case goes in `PlaythroughRules.Allowed`, with its reason. Every rule has a bad and a clean
 case in `tests/CombatRegression/PlaythroughRuleChecks.cs`. Not detected: what only the client draws (a menu that
 opens wrongly, a waypoint the client leaves unlit although the server sent it as active).
+
+## Movement audit
+
+Every bot models, from its own wire, where the client draws each monster, NPC and companion: a walk goes from
+where it is drawn to the message's end at the message's speed (`MovementAudit.cs`). Each scenario prints a `MOVEMENT`
+line for what breaks it and fails on any, and `autoplay` and `solo-act.sh` report and count them
+(`--no-movement-audit` turns it off). A move the server announces as a teleport, a change of world or a power
+(`MovementEvents.Note`) is not counted, nor the arc and fixed moves of powers.
+
+| Rule | Reported when |
+| --- | --- |
+| `snap` | A position message puts the actor more than 2.5 units from where the client draws it, with no announced move |
+| `long-leg` | A walk of 15 units or more: the 2.8.0 client warps to the end of such a walk when it bumps into something |
+| `through-wall` | A walk crosses a unit or more off the navmesh between two walkable points |
+| `off-navmesh` | A walk from the navmesh ends off it |
+| `desync` | At a new walk, the server has the actor more than 4 units (plus 6 ticks of its speed) from where the client draws it |
+| `escort-warp` | A companion is put somewhere else more than 5 units away while a hero within 60 units can see it |
+
+A check that places an actor itself calls `MovementAudit.Stage`.
 
 ## Writing a scenario
 

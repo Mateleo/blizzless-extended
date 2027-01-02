@@ -89,13 +89,16 @@ namespace DiIiS_NA.GameServer.GSSystem.AISystem.Brains
 				.Where(m => m.Visible && !m.Dead && !m.Hidden && !m.Attributes[GameAttributes.Untargetable])
 				.Select(m => m.Position).ToList();
 			var detours = 0;
+			var nav = Body.World.Nav;
+			var radius = Body.ActorData.Cylinder.Ax2;
+			var tick = Body.World.Game.TickCounter;
 			var path = PickRetreat(Body.Position, threats, KeepDistance, to =>
-				MovementHelpers.IsWalkableLine(Body.World, Body.Position, to) ? new[] { to } :
-				MovementHelpers.IsWalkable(Body.World, to) && detours++ < DetoursTried ? MovementHelpers.FindPath(Body.World, Body.Position, to) : null);
+				nav.LineClear(Body.Position, to, Math.Min(radius, nav.Clearance(Body.Position))) && nav.Walkable(to) ? new[] { to } :
+				nav.Walkable(to) && detours++ < DetoursTried && nav.Plan(Body.Position, to, radius, tick, partial: false) is { Complete: true } way ? way.Corners : null);
 			if (path == null) return false;
 			_mustShoot = true;
 			_atPost = false;
-			CurrentAction = new WalkAction(Body, RunSpeed, path.Select(corner => MovementHelpers.OnGround(Body.World, corner)).ToArray());
+			CurrentAction = new MoveAction(Body, path[^1], RunSpeed);
 			return true;
 		}
 
@@ -105,11 +108,21 @@ namespace DiIiS_NA.GameServer.GSSystem.AISystem.Brains
 			Body.CheckPointPosition = position;
 			_postFacing = MovementHelpers.GetFacingAngle(position, lookAt);
 			_atPost = false;
+			_postUnreachable = false;
 		}
+
+		private MoveAction _returning;
+		private bool _postUnreachable;
 
 		public override void Think(int tickCounter)
 		{
 			_postFacing ??= Body.FacingAngle;
+			if (_returning is { Done: true })
+			{
+				_postUnreachable = _returning.End == WalkEnd.Blocked;
+				_atPost = _returning.End == WalkEnd.Arrived;
+				_returning = null;
+			}
 			// Out of its quest range an ally is in nobody's world, and must not fight there: the gate's tower guards did.
 			if (!Body.Visible || Body.Hidden ||
 				Body.Attributes[GameAttributes.Frozen] ||
@@ -161,21 +174,16 @@ namespace DiIiS_NA.GameServer.GSSystem.AISystem.Brains
 							else if (Body.WalkSpeed > 0)
 							{
 								_atPost = false;
-								CurrentAction = new MoveToTargetWithPathfindAction(
-									Body,
-									_target,
-									attackRange + _target.ActorData.Cylinder.Ax2
-								);
+								var reach = attackRange + _target.ActorData.Cylinder.Ax2;
+								var target = _target;
+								CurrentAction = new MoveAction(Body, target, reach, goalOf: () => MonsterBrain.ContactSpot(Body, target, reach));
 							}
 						}
 					}
-					else if (Body.WalkSpeed > 0 && MovementHelpers.GetDistance(Body.Position, Body.CheckPointPosition) > 1f)
+					else if (Body.WalkSpeed > 0 && MovementHelpers.GetDistance(Body.Position, Body.CheckPointPosition) > 1f && !_postUnreachable)
 					{
 						_mustShoot = false;
-						// Having run off, it may have furniture between it and its post.
-						CurrentAction = KeepDistance > 0f
-							? new WalkAction(Body, MovementHelpers.WalkablePath(Body.World, Body.Position, Body.CheckPointPosition))
-							: new MoveToPointAction(Body, Body.CheckPointPosition);
+						CurrentAction = _returning = new MoveAction(Body, Body.CheckPointPosition) { EndFacing = _postFacing };
 					}
 					else if (!_atPost)
 					{

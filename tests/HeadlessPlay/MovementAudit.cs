@@ -58,11 +58,21 @@ public static class MovementAudit
 
     static bool Audited(Actor actor) => actor is Living && actor.World != null;
 
+    static uint _staging;
+
+    // A check that places an actor itself teleports it, so clients see the jump, without counting it as the server's warp.
+    public static void Stage(Actor actor, Vector3D at)
+    {
+        _staging = actor.GlobalID;
+        try { actor.Teleport(at); }
+        finally { _staging = 0; }
+    }
+
     static void OnNote(Actor actor, Vector3D from, Vector3D to, MoveCause cause)
     {
         if (!Audited(actor)) return;
         Notes[actor.GlobalID] = (Now, cause);
-        if (cause is not (MoveCause.CatchUp or MoveCause.Teleport) || !IsEscort(actor) || from == null || to == null) return;
+        if (_staging == actor.GlobalID || cause is not (MoveCause.CatchUp or MoveCause.Teleport) || !IsEscort(actor) || from == null || to == null) return;
         if (Distance(from, to) <= WarpFrom) return;
         var seen = actor.World.Players.Values.Any(p => p.World == actor.World && actor.IsRevealedToPlayer(p) && Distance(p.Position, from) < View);
         if (seen) Report("escort-warp", actor, from, string.Create(CultureInfo.InvariantCulture,
@@ -168,7 +178,7 @@ public static class MovementAudit
                 var speed = normal.MovementSpeed ?? 0f;
                 var checks = !track.Unknown && !PowerMoving(actor, now) && actor.World != null;
                 if (checks && speed <= 0f)
-                    Snap(track, normal.Position, from, now);
+                    Snap(track, normal.Position, from, now, "still walk");
                 else if (checks)
                 {
                     var leg = Distance(from, normal.Position);
@@ -176,7 +186,8 @@ public static class MovementAudit
                         Report("long-leg", actor, from, string.Create(CultureInfo.InvariantCulture,
                             $"walk of {leg:0.#} units to ({normal.Position.X:0.#}, {normal.Position.Y:0.#}) at {speed:0.###}"));
                     var server = actor.Position;
-                    if (server != null && Distance(server, from) > DesyncSlack + speed * 6f)
+                    // The server's position is read when the bot decodes the walk: a teleport since then is not a desync.
+                    if (server != null && !Noted(actor, now) && Distance(server, from) > DesyncSlack + speed * 6f)
                         Report("desync", actor, from, string.Create(CultureInfo.InvariantCulture,
                             $"server at ({server.X:0.#}, {server.Y:0.#}), {Distance(server, from):0.#} units from the client's"));
                     Navmesh(actor, from, normal.Position);
@@ -189,16 +200,16 @@ public static class MovementAudit
                 return;
             }
             case ACDTranslateSyncMessage sync when sync.Position != null:
-                if (tracks.TryGetValue(sync.ActorId, out var synced)) Snap(synced, sync.Position, synced.At(now), now);
+                if (tracks.TryGetValue(sync.ActorId, out var synced)) Snap(synced, sync.Position, synced.At(now), now, "sync");
                 return;
             case ACDTranslateSnappedMessage snapped when snapped.Position != null:
-                if (tracks.TryGetValue((uint)snapped.ActorId, out var snappedTrack)) Snap(snappedTrack, snapped.Position, snappedTrack.At(now), now);
+                if (tracks.TryGetValue((uint)snapped.ActorId, out var snappedTrack)) Snap(snappedTrack, snapped.Position, snappedTrack.At(now), now, "snapped");
                 return;
             case ACDWorldPositionMessage position when position.WorldLocation?.Transform?.Vector3D is { } to:
                 if (tracks.TryGetValue(position.ActorID, out var placed))
                 {
                     if (placed.Actor.World?.GlobalID != position.WorldLocation.WorldID) placed.Stand(to, now);
-                    else Snap(placed, to, placed.At(now), now);
+                    else Snap(placed, to, placed.At(now), now, "world position");
                 }
                 return;
             case ACDTranslateArcMessage arc:
@@ -210,13 +221,13 @@ public static class MovementAudit
         }
     }
 
-    static void Snap(Track track, Vector3D to, Vector3D drawn, long now)
+    static void Snap(Track track, Vector3D to, Vector3D drawn, long now, string how)
     {
         var actor = track.Actor;
         var jump = Distance(drawn, to);
         if (!track.Unknown && jump > SnapSlack && !Noted(actor, now))
             Report("snap", actor, to, string.Create(CultureInfo.InvariantCulture,
-                $"set {jump:0.#} units from where the client drew it, ({drawn.X:0.#}, {drawn.Y:0.#})"));
+                $"{how} {jump:0.#} units from where the client drew it, ({drawn.X:0.#}, {drawn.Y:0.#})"));
         track.Stand(to, now);
     }
 

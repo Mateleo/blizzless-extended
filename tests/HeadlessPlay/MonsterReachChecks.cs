@@ -48,9 +48,9 @@ internal static class MonsterReachChecks
 
     private static long Mark(Player hero) => PilotTrace.Query(long.MaxValue, hero.Toon.Name, null, null, 0).Item2;
 
-    private static int Hits(long since, Player hero, int power) =>
+    private static int Hits(long since, Player hero, int power, Actor by = null) =>
         PilotTrace.Query(since, hero.Toon.Name, new HashSet<string> { "hit" }, null, 0, 10000).Events
-            .Count(e => (string)e.Data["dir"] == "in" && (int)e.Data["power"] == power);
+            .Count(e => (string)e.Data["dir"] == "in" && (int)e.Data["power"] == power && (by == null || (uint)e.Data["attacker"] == by.GlobalID));
 
     private static void Go(Session s, Player player, Vector3D to)
     {
@@ -76,7 +76,8 @@ internal static class MonsterReachChecks
                 since = Mark(player);
                 world.PowerManager.RunPower(zombie, Swing, player.GlobalID);
             }
-            var hit = s.WaitUntil(() => Hits(since, player, Swing) > 0, TimeSpan.FromSeconds(2));
+            // Only this zombie's blow: a Risen wandering in from the town must not count for it.
+            var hit = s.WaitUntil(() => Hits(since, player, Swing, zombie) > 0, TimeSpan.FromSeconds(2));
             lock (s.Game.UpdateLock) zombie.Destroy();
             return hit;
         }
@@ -107,6 +108,22 @@ internal static class MonsterReachChecks
         ok &= Scenarios.Expect(struck.Count == pack.Count && farthest < BlowReach + 1f,
             $"{struck.Count} of {pack.Count} zombies strike, from {farthest:0.0} units at most");
         lock (s.Game.UpdateLock) foreach (var zombie in pack) zombie.Destroy();
+
+        // #522: a big beast strikes from its own side too. It used to walk into the hero, whose model then looked mounted.
+        Monster beast;
+        lock (s.Game.UpdateLock) beast = (Monster)world.SpawnMonster(ActorSno._beast_a, new Vector3D(spot.X + 11f, spot.Y, spot.Z));
+        var gaps = new List<float>();
+        s.WaitUntil(() =>
+        {
+            lock (s.Game.UpdateLock)
+                gaps.Add(PowerMath.Distance2D(beast.Position, player.Position) - beast.ActorData.Cylinder.Ax2 - player.ActorData.Cylinder.Ax2);
+            return beast.Brain?.CurrentAction is DiIiS_NA.GameServer.GSSystem.ActorSystem.Actions.PowerAction;
+        }, TimeSpan.FromSeconds(15));
+        Thread.Sleep(3000);
+        lock (s.Game.UpdateLock) gaps.Add(PowerMath.Distance2D(beast.Position, player.Position) - beast.ActorData.Cylinder.Ax2 - player.ActorData.Cylinder.Ax2);
+        ok &= Scenarios.Expect(gaps.Count > 0 && gaps.Min() > -0.5f && gaps[^1] < BlowReach + 1f,
+            $"a Savage Beast strikes from {gaps.LastOrDefault():0.0} units off the hero's side and never stands in him (closest {gaps.DefaultIfEmpty().Min():0.0})");
+        lock (s.Game.UpdateLock) beast.Destroy();
         return ok;
     }
 

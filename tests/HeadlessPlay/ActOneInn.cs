@@ -55,7 +55,7 @@ internal static class ActOneInn
         return answered ? "Leah replied, but the inn conversation did not advance the quest" : "Leah did not start the inn conversation";
     }
 
-    public static string ClearZombies(Session s)
+    public static string ClearZombies(Session s, bool fromCheckpoint = false)
     {
         if (s.Game.CurrentQuest != 87700 || s.Game.CurrentStep != 75)
             return $"Unexpected start: {s.Game.CurrentQuest}/{s.Game.CurrentStep}";
@@ -64,7 +64,7 @@ internal static class ActOneInn
         var travelFailure = VisitInn(s);
         if (travelFailure != null) return travelFailure;
         var answered = false;
-        if (s.Options.ActOneStep == 75)
+        if (fromCheckpoint || s.Options.ActOneStep == 75)
         {
             var leah = leader.Player.World.GetActorBySNO(ActorSno._leah);
             if (leah == null || !CampaignNavigation.Approach(s, leader, leah.Position, 5f))
@@ -93,6 +93,7 @@ internal static class ActOneInn
         }
         var host = (InteractiveNPC)inn.GetActorBySNO(ActorSno._leah);
         var post = new Vector3D(host.Position.X, host.Position.Y, host.Position.Z);
+        var facing = host.FacingAngle;
         var crowded = StandBehind(s, leader, host);
         if (crowded != null) return crowded;
 
@@ -101,6 +102,8 @@ internal static class ActOneInn
         if (!s.WaitUntil(() => { Hear(); return answered; }, TimeSpan.FromSeconds(5))) return "The barkeep says nothing after the fight";
         if (!s.WaitUntil(() => MovementHelpers.GetDistance(host.Position, post) < 2f, TimeSpan.FromSeconds(10)))
             return $"Leah did not go back to her place after the fight: {MovementHelpers.GetDistance(host.Position, post):0.0} off";
+        if (!s.WaitUntil(() => MathF.Abs(MathF.IEEERemainder(host.FacingAngle - facing, MathF.PI * 2f)) < 0.3f, TimeSpan.FromSeconds(5)))
+            return $"Leah is back at her place but faces {host.FacingAngle:0.00} instead of {facing:0.00}";
         return s.WaitUntil(() => host.Attributes[GameAttributes.Conversation_Icon, leader.Player.PlayerIndex] == 2, TimeSpan.FromSeconds(5))
             ? null : "Leah has no quest icon after the fight";
     }

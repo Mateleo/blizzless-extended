@@ -92,9 +92,9 @@ namespace DiIiS_NA.GameServer.GSSystem.AISystem.Brains
 							}
 						}
 					}
-					else
+					else if (MovementHelpers.GetDistance(Body.Position, Body.CheckPointPosition) > 1f)
 					{
-						CurrentAction = new MoveToPointAction(Body, Body.CheckPointPosition);
+						CurrentAction = new MoveAction(Body, Body.CheckPointPosition);
 					}
 				}
 			}
