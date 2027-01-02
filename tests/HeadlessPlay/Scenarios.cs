@@ -141,6 +141,7 @@ public static class Scenarios
         ["riftfloors"] = RiftFloorChecks.Run,
         ["westmgate"] = WestmarchGateChecks.Run,
         ["scriptdoors"] = ScriptDoorChecks.Run,
+        ["opendoors"] = OpenDoorChecks.Run,
         ["genstall"] = GenerationStallChecks.Run,
         ["pilotreach"] = PilotReachChecks.Run,
         ["afk"] = AfkChecks.Run,
