@@ -235,7 +235,7 @@ public static class MovementAudit
         var drawn = track.At(current);
         if (Distance(server, drawn) > DesyncSlack)
             Report("desync", actor, drawn, string.Create(CultureInfo.InvariantCulture,
-                $"server at ({server.X:0.#}, {server.Y:0.#}), {Distance(server, drawn):0.#} units from the client's DBG lag {current - tick} note {(Notes.TryGetValue(actor.GlobalID, out var n) ? n.Cause + "@" + (now - n.Ms) : "none")} walking {actor.Walking} dest {actor.Locomotor.Destination} action {(actor as Living)?.Brain?.CurrentAction?.GetType().Name}"));
+                $"server at ({server.X:0.#}, {server.Y:0.#}), {Distance(server, drawn):0.#} units from the client's"));
     }
 
     static void Snap(Track track, Vector3D to, Vector3D drawn, long now, long tick, string how)
@@ -269,7 +269,7 @@ public static class MovementAudit
             offFor += step;
             if (offFor < 1f) continue;
             Report("through-wall", actor, at, string.Create(CultureInfo.InvariantCulture,
-                $"walk ({from.X:0.#}, {from.Y:0.#}) -> ({to.X:0.#}, {to.Y:0.#}) crosses a wall DBG grid {world.Nav.LineClear(from, to, 0f)} server {actor.Position} walking {actor.Walking} scripted {actor.IsWalkingScripted}"));
+                $"walk ({from.X:0.#}, {from.Y:0.#}) -> ({to.X:0.#}, {to.Y:0.#}) crosses a wall"));
             return;
         }
     }

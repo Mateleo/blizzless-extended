@@ -3592,6 +3592,13 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         UpdateAchievementCounter(10, (uint)gold);
     }
 
+    // Any write marks an attribute changed, and Update runs every tick: rewriting a 0 sent six attributes to the
+    // client 60 times a second.
+    private void ClearCharges(int power)
+    {
+        if (Attributes[GameAttributes.Skill_Charges, power] != 0) Attributes[GameAttributes.Skill_Charges, power] = 0;
+    }
+
     public void Update(int tickCounter)
     {
         if (BetweenWorlds) return;
@@ -3618,34 +3625,34 @@ public class Player : Actor, IMessageConsumer, IUpdateable
         if (World != null && SkillSet.HasSkill(312736) && InGameClient.Game.TickCounter - LastMovementTick > 90)
             World.BuffManager.AddBuff(this, this, new MonkDashingStrike.DashingStrikeCountBuff());
         else if (!SkillSet.HasSkill(312736))
-            Attributes[GameAttributes.Skill_Charges, 312736] = 0;
+            ClearCharges(312736);
 
         if (World != null && SkillSet.HasSkill(129217) && InGameClient.Game.TickCounter - LastMovementTick > 90)
             World.BuffManager.AddBuff(this, this, new Sentry.SentryCountBuff());
         else if (!SkillSet.HasSkill(129217))
-            Attributes[GameAttributes.Skill_Charges, 129217] = 0;
+            ClearCharges(129217);
 
         if (World != null && SkillSet.HasSkill(75301) && InGameClient.Game.TickCounter - LastMovementTick > 90)
             World.BuffManager.AddBuff(this, this, new SpikeTrap.SpikeCountBuff());
         else if (!SkillSet.HasSkill(75301))
-            Attributes[GameAttributes.Skill_Charges, 75301] = 0;
+            ClearCharges(75301);
 
         if (World != null && SkillSet.HasSkill(464896) && InGameClient.Game.TickCounter - LastMovementTick > 90)
             World.BuffManager.AddBuff(this, this, new BoneSpirit.SpiritCountBuff());
         else if (!SkillSet.HasSkill(464896))
-            Attributes[GameAttributes.Skill_Charges, 464896] = 0;
+            ClearCharges(464896);
 
         if (World != null && SkillSet.HasSkillWithRune(454090, 2))
         {
             if (!World.BuffManager.HasBuff<BloodRush.RushCharges>(this)) World.BuffManager.AddBuff(this, this, new BloodRush.RushCharges());
         }
         else
-            Attributes[GameAttributes.Skill_Charges, 454090] = 0;
+            ClearCharges(454090);
 
         if (World != null && SkillSet.HasSkill(97435) && InGameClient.Game.TickCounter - LastMovementTick > 90)
             World.BuffManager.AddBuff(this, this, new FuriousCharge.FuriousChargeCountBuff());
         else if (!SkillSet.HasSkill(97435))
-            Attributes[GameAttributes.Skill_Charges, 97435] = 0;
+            ClearCharges(97435);
 
         Attributes.BroadcastChangedIfRevealed();
         TickTimer[] due;
@@ -5059,6 +5066,22 @@ public class Player : Actor, IMessageConsumer, IUpdateable
     }
 
     public bool PlaysChallengeHero => Toon.DbToon.ChallengeHero;
+
+    private System.Collections.Concurrent.ConcurrentDictionary<int, bool> _heardTopics;
+    private readonly object _heardTopicsSave = new();
+
+    private System.Collections.Concurrent.ConcurrentDictionary<int, bool> HeardTopics =>
+        LazyInitializer.EnsureInitialized(ref _heardTopics, () => new(UnserializeBytes(Toon?.HeardTopics ?? Array.Empty<byte>())
+            .Select(sno => KeyValuePair.Create(sno, true))));
+
+    // A topic stays heard in the hero's later games: no asterisk for it, and a grey row (#516).
+    public bool HasHeardTopic(int snoConversation) => HeardTopics.ContainsKey(snoConversation);
+
+    public void HearTopic(int snoConversation)
+    {
+        if (Toon == null || !HeardTopics.TryAdd(snoConversation, true)) return;
+        lock (_heardTopicsSave) Toon.HeardTopics = SerializeBytes(HeardTopics.Keys.Order().ToList());
+    }
 
     private readonly List<ulong> _unlockedAchievements = new();
     private readonly List<ulong> _unlockCriteria = new();

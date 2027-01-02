@@ -186,7 +186,8 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 			ConversationMetadata.Get(topic) is { ConversationType: ConversationTypes.TalkMenuGossip or ConversationTypes.QuestStandard } metadata &&
 			metadata.snoConvUnlocks.Contains(next);
 
-		private bool WasHeard(int snoConversation) => Conversations.Any(c => c.ConversationSNO == snoConversation && c.Read);
+		private bool WasHeard(int snoConversation) => Conversations.Any(c => c.ConversationSNO == snoConversation &&
+			(c.Read || World.Game.Players.Values.Any(c.IsReadBy)));
 
 		private static List<ConversationInteraction> Renew(List<ConversationInteraction> current, IEnumerable<int> conversations) =>
 			conversations.Distinct().Select(sno => current.FirstOrDefault(c => c.FromList && c.ConversationSNO == sno)

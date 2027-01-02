@@ -386,7 +386,6 @@ namespace DiIiS_NA.GameServer.GSSystem.AISystem.Brains
             return owner.GetObjectsInRange<Player>(range).Count != 0;
         }
 
-        // Walks up to the target: a blow from its side, a shot from where no wall is in the way.
         // A monster that shoots from afar: its shot flies more than 15 units past its body.
         static bool Shoots(Actor body, PowerScript script, float attackRange) =>
             script is SingleProjectileSkill && body is not Boss && attackRange - body.ActorData.Cylinder.Ax2 > 15f;
@@ -402,6 +401,7 @@ namespace DiIiS_NA.GameServer.GSSystem.AISystem.Brains
             return Math.Min(reach, Math.Max(contact + 10f, reach * 0.65f));
         }
 
+        // Walks up to the target: a blow from its side, a shot from where no wall is in the way.
         public MoveAction Chase(Actor target, float attackRange, int power)
         {
             var reach = attackRange + target.ActorData.Cylinder.Ax2;

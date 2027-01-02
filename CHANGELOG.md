@@ -4,7 +4,7 @@
 
 The work comes in these versions:
 
-- **[Patch 2.7.1](#patch-271)**: the cinematics at the end of Acts I to IV play again, and monsters, NPCs and companions walk without jumping, sliding through walls or standing inside you.
+- **[Patch 2.7.1](#patch-271)**: the cinematics at the end of Acts I to IV play again, the blue asterisks over NPCs stay gone for topics you have heard, and monsters, NPCs and companions walk without jumping or sliding through walls.
 - **[Patch 2.7.0](#patch-270)**: ordinary monsters hit as hard as the game's data says instead of up to four times that, blows and arrows only hit what they can reach, and Adventure Mode is off unless you turn it on.
 - **[Patch 2.6.1](#patch-261)**: the README's steps for playing with friends let everyone sign in, not only the player on the server's own machine.
 - **[Patch 2.6.0](#patch-260)**: monsters, elites, followers and pets fight with the game data's damage and health, the Necromancer's skills do what they say, Primal Ancient items drop, Act I plays closer to the live game, and a faster server: saves and bad connections no longer freeze the game, and it starts quicker on about half the memory.
@@ -51,7 +51,19 @@ New changes go under a new version at the top. Once a version is tagged, it gets
 - **Monsters, NPCs and companions walk instead of jumping** ([#437](https://github.com/Mateleo/blizzless-extended/issues/437), [#444](https://github.com/Mateleo/blizzless-extended/issues/444)). They used to stumble in place, snap sideways, slide through walls and suddenly appear somewhere else, as Leah did at the inn while the zombies came in. Everything that walks now finds its way around walls and through doors and walks it at a steady pace, and what you see is where it really is.
 - **Companions stay with you.** Leah and the other escorts and followers run when you run, come back to you before they join a fight, and stop a few steps beside you. They only appear next to you when you have left them so far behind that you could not see them.
 - **NPCs stop to talk.** An NPC you click while it walks stops where it is and turns to you, then goes on its way. Leah goes back to her post at the inn after the fight and faces the room again.
-- **Monsters stand at your side, not in you** ([#522](https://github.com/Mateleo/blizzless-extended/issues/522)). A big monster such as a Savage Beast used to walk into your hero, who then looked mounted on it. Monsters that chase you around a wall walk around it to reach you, and archers step out from behind corners before they shoot.
+- **Monsters find their way to you.** One that chases you around a wall walks around it to reach you, and archers step out from behind corners and come closer before they shoot.
+
+### Conversations
+
+- **Topics you have heard stay heard** ([#516](https://github.com/Mateleo/blizzless-extended/issues/516)). The blue asterisk over an NPC, and the new look of a topic in their menu, came back in every new game. Each hero now keeps the topics they have listened to, so the asterisks left are the ones with something new for that hero. Topics heard before this patch show as new once more.
+
+### Monsters
+
+- **Big monsters fight beside you instead of standing inside you** ([#522](https://github.com/Mateleo/blizzless-extended/issues/522)). Since 2.7.0 a Savage Beast and other large monsters walked into your hero before striking, so it looked as if you had mounted a horse. They now stop at your side, within reach of their blow.
+
+### Server
+
+- **Less network traffic in every game.** The server told each hero 60 times a second that six skills it does not use had no charges. That was about a fifth of everything it sent to a player.
 
 ---
 

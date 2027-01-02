@@ -96,6 +96,7 @@ public static class Scenarios
         ["banter"] = BanterChecks.Run,
         ["followerlines"] = FollowerLineChecks.Run,
         ["townlists"] = TownListChecks.Run,
+        ["heardtopics"] = HeardTopicChecks.Run,
         ["tyraeltopics"] = TownListChecks.Tyrael,
         ["walkpull"] = VortexWalkChecks.Run,
         ["login"] = Login.Run,
@@ -302,6 +303,17 @@ public static class Scenarios
         ok &= Expect(s.WaitUntil(() => bot.Client.Received.ContainsKey("EnterWorldMessage"), TimeSpan.FromSeconds(10)), "the bot decodes its world entry message");
         ok &= Expect(s.WaitUntil(() => bot.Client.Received.ContainsKey("ACDEnterKnownMessage"), TimeSpan.FromSeconds(10)), "actors are revealed to the bot");
         ok &= Expect(player.Attributes[HpCur] > 1f, $"hero has hit points ({player.Attributes[HpCur]:0.#})");
+        var mark = bot.Client.MarkInbox();
+        Thread.Sleep(2000);
+        var charges = bot.Client.MessagesAfter(mark).Sum(m => m switch
+        {
+            DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Attribute.AttributesSetValuesMessage many =>
+                many.atKeyVals.Count(v => v.Attribute?.Id == GameAttributes.Skill_Charges.Id),
+            DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Attribute.AttributeSetValueMessage one =>
+                one.Attribute?.Attribute?.Id == GameAttributes.Skill_Charges.Id ? 1 : 0,
+            _ => 0
+        });
+        ok &= Expect(charges == 0, $"a hero standing still is sent no skill charges it doesn't use ({charges} in 2 s)");
         Log.Info($"{bot.Name} lvl {bot.Toon.Level} in {player.World.SNO} at {Fmt(player.Position)}, level areas [{string.Join(",", Session.LevelAreasAt(player.World, player.Position))}]");
         Log.Info($"bot received {bot.Client.Packets} packets, {bot.Client.BytesIn} bytes, {bot.Client.UndecodedPackets} not fully decoded; top: " +
                  string.Join(", ", bot.Client.Received.OrderByDescending(kv => kv.Value).Take(8).Select(kv => $"{kv.Key}={kv.Value}")));
