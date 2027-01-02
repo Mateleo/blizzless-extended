@@ -99,9 +99,15 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 		bool FoundAdriasHut(Player hero) => hero.World.SNO == WorldSno.trout_town &&
 			(IsInside(hero, NearestTo(AdriasCellarEntrance, ActorSno._spheretrigger)) || IsInAdriasHut(hero));
 
-		// ...and "Search Adria's Hut" among its walls, a few steps from the hole.
+		// ...and "Search Adria's Hut" among its walls: in the scene's Trigger_AdriaHut, which covers the hut up to the
+		// doorway, or a few steps from the hole. Retail's hero has searched it on the doorstep, before any fight (#442).
 		bool IsInAdriasHut(Player hero) => AdriasCellarEntrance is { } hole && hole.World == hero.World &&
-			PowerSystem.PowerMath.Distance2D(hero.Position, hole.Position) <= 10f;
+			(PowerSystem.PowerMath.Distance2D(hero.Position, hole.Position) <= 10f || IsInside(hero, AdriasHutTrigger));
+
+		const int AdriasHutRange = 202910;
+
+		Actor AdriasHutTrigger => Game.GetWorld(WorldSno.trout_town).GetActorsBySNO(ActorSno._spheretrigger__one_shot_)
+			.FirstOrDefault(a => a.Tags != null && a.Tags.ContainsKey(MarkerKeys.QuestRange) && a.Tags[MarkerKeys.QuestRange].Id == AdriasHutRange);
 
 		// The hero climbs out of the cellar: Risen tear the hut's back wall down and rise around it.
 		void RisenBreakIntoTheHut()
