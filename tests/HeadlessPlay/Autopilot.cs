@@ -591,8 +591,8 @@ internal static class Autopilot
                 Thread.Sleep(500);
                 return null;
             }
-            var npc = FindActors(bot, a => !a.Dead && (a is InteractiveNPC n &&
-                    n.Conversations.Any(c => c.ConversationSNO == conversation) || a is Minion m && m.OffersTalk(conversation)))
+            var npc = FindActors(bot, a => !a.Dead && a is InteractiveNPC n &&
+                    n.Conversations.Any(c => c.ConversationSNO == conversation))
                 .FirstOrDefault();
             if (npc == null)
             {
@@ -1004,7 +1004,7 @@ internal static class Autopilot
             ObjectiveType.KillMonster or ObjectiveType.MonsterFromGroup or ObjectiveType.InteractWithActor or
                 ObjectiveType.EnterTrigger => world.Actors.Values.Any(a => (int)a.SNO == x.Key && !a.Dead && !unreachable.Contains(a.GlobalID)),
             ObjectiveType.HadConversation => world.Actors.Values.Any(a => !a.Dead && !unreachable.Contains(a.GlobalID) &&
-                (a is InteractiveNPC n && n.Conversations.Any(c => c.ConversationSNO == x.Key) || a is Minion m && m.OffersTalk(x.Key) || Speakers(x.Key).Contains((int)a.SNO))),
+                (a is InteractiveNPC n && n.Conversations.Any(c => c.ConversationSNO == x.Key) || Speakers(x.Key).Contains((int)a.SNO))),
             ObjectiveType.EnterLevelArea => world.Scenes.Values.Any(sc => sc.Specification?.SNOLevelAreas.Contains(x.Key) == true),
             _ => false,
         };
@@ -1413,6 +1413,10 @@ internal static class Autopilot
             return walk == null ? null : $"{why}; exploring: {walk}";
         }
 
+        bool MustBeClicked(int talk) => game.QuestProgress.Opening != talk &&
+            (game.QuestProgress.QuestTriggers.TryGetValue(talk, out var waiting) || game.SideQuestProgress.QuestTriggers.TryGetValue(talk, out waiting)) &&
+            waiting.TriggerType == ObjectiveType.HadConversation;
+
         string UseActor(Bot bot, Actor actor, int? conversation)
         {
             var player = bot.Player;
@@ -1428,6 +1432,10 @@ internal static class Autopilot
                     return $"{actor.SNO} at {actor.Position} was not revealed (visible={actor.Visible}, hidden={actor.Hidden})";
             }
             actor.TryGetDynamicID(player, out var id);
+            // A scene that opens its step plays by itself, and may be over already: nobody has to click for it.
+            if (conversation is { } talk && MustBeClicked(talk) && actor is InteractiveNPC && ClientClick.Refusal(bot, actor) is { } refusal)
+                Write(FormattableString.Invariant($"FINDING talk-not-clickable at {game.CurrentQuest}/{game.CurrentStep}: {actor.SNO} #{actor.GlobalID} in {actor.World.SNO} ") +
+                    FormattableString.Invariant($"({actor.Position.X:0.#}, {actor.Position.Y:0.#}, {actor.Position.Z:0.#}): a player can't start {talk}: {refusal}"));
             var mark = bot.Client.MarkInbox();
             bot.Use(-1, actor);
             if (actor is not InteractiveNPC) return null;

@@ -629,7 +629,7 @@ namespace DiIiS_NA.D3_GameServer.GSSystem.GameSystem
 					QuestStepObjectiveType.KillMonster when trigger.Marked => world.GetActorsBySNO((ActorSno)sno).Where(a => !a.Dead).Take(1),
 					QuestStepObjectiveType.HadConversation when !ConversationEligibility.IsOfferedIn(world.SNO, sno) => Enumerable.Empty<Actor>(),
 					QuestStepObjectiveType.HadConversation when Game.QuestProgress.Talk is { } talk && talk.Conversation == sno =>
-						world.GetActorsBySNO(talk.Speaker).Where(a => a.Visible && !a.Hidden && a is InteractiveNPC or Minion { QuestFollower: true }).Take(1),
+						world.GetActorsBySNO(talk.Speaker).Where(a => a.Visible && !a.Hidden && a is InteractiveNPC).Take(1),
 					QuestStepObjectiveType.HadConversation => world.Actors.Values.Where(a => a.Visible && a is InteractiveNPC npc
 						&& npc.Conversations.Any(c => c.ConversationSNO == sno)).Take(1),
 					// A step that ends by walking up to something; a proximity bark without a quest icon is not marked.

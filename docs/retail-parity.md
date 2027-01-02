@@ -65,6 +65,9 @@ The [playthrough detectors](../tests/HeadlessPlay/README.md#playthrough-detector
   (`act3mechanics`).
 - **Companions** are copies of the NPC with the same SNO. Code that hides an NPC's variants (`World.ShowOnlyNumNPC`) must
   leave them alone (`escortstory`).
+- **Talks with a companion:** a quest that asks for one (`OfferQuestTalk`) has the companion stop following and wait as an NPC
+  ("... is no longer following you!"). The client lets nobody click a companion: its test (`FUN_1407d7840`) wants `Is_NPC` and
+  refuses whoever has a `Pet_Owner` or is `NPC_Is_Escorting`. Bots skip that test; `ClientClick` repeats it (`act2story`, #513).
 - **Bubbles:** a speaker has one, and their next line replaces it. A line with a text per gender has one timed child node
   per gender (`barkoverlap`, `barklength`).
 - **Gestures:** an NPC plays the animation its line names and idles on its talk animation (70064). A hero's gesture has

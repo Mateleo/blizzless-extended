@@ -173,7 +173,10 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				NextStep = 117,
 				OnAdvance = new Action(() => {
 					AddUniqueFollower(Game.GetWorld(WorldSno.caout_town), ActorSno._enchantressnpc);
-					ListenProximity(ActorSno._caout_mine_rope_short, new Advance());
+					// Not by its ropes: a ruined mine that some maps have along the way hangs the same ones.
+					ListenProximity(ActorSno._caoutstingingwinds_illusion_bridge, hero => hero.World.SNO == WorldSno.caout_town &&
+						hero.World.GetActorBySNO(ActorSno._caoutstingingwinds_illusion_bridge) is { } bridge &&
+						PowerSystem.PowerMath.Distance2D(bridge.Position, hero.Position) < 45f, new Advance());
 				})
 			});
 
@@ -184,9 +187,9 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				NextStep = 10,
 				OnAdvance = new Action(() => {
 					AddUniqueFollower(Game.GetWorld(WorldSno.caout_town), ActorSno._enchantressnpc);
+					_eirenaAtTheBridge = OfferQuestTalk(ActorSno._enchantressnpc, new Advance(), 145343);
 					// "I think it is time for you to know my true tale."
-					EscortSays(ActorSno._enchantressnpc, 198579);
-					OfferQuestTalk(ActorSno._enchantressnpc, new Advance(), 145343);
+					SaysWhenQuiet(() => _eirenaAtTheBridge, 198579);
 				})
 			});
 
@@ -197,6 +200,8 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem
 				NextStep = -1,
 				OnAdvance = new Action(() => {
 					DestroyFollower(ActorSno._enchantressnpc);
+					_eirenaAtTheBridge?.Destroy();
+					_eirenaAtTheBridge = null;
 					Open(Game.GetWorld(WorldSno.caout_town), ActorSno._caoutstingingwinds_illusion_bridge);
 					if (!Game.Empty)
 						foreach (var plr in Game.Players.Values)
