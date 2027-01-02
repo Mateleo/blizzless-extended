@@ -107,6 +107,22 @@ internal static class MonsterReachChecks
         ok &= Scenarios.Expect(struck.Count == pack.Count && farthest < BlowReach + 1f,
             $"{struck.Count} of {pack.Count} zombies strike, from {farthest:0.0} units at most");
         lock (s.Game.UpdateLock) foreach (var zombie in pack) zombie.Destroy();
+
+        // #522: a big beast strikes from its own side too. It used to walk into the hero, whose model then looked mounted.
+        Monster beast;
+        lock (s.Game.UpdateLock) beast = (Monster)world.SpawnMonster(ActorSno._beast_a, new Vector3D(spot.X + 11f, spot.Y, spot.Z));
+        var gaps = new List<float>();
+        s.WaitUntil(() =>
+        {
+            lock (s.Game.UpdateLock)
+                gaps.Add(PowerMath.Distance2D(beast.Position, player.Position) - beast.ActorData.Cylinder.Ax2 - player.ActorData.Cylinder.Ax2);
+            return beast.Brain?.CurrentAction is DiIiS_NA.GameServer.GSSystem.ActorSystem.Actions.PowerAction;
+        }, TimeSpan.FromSeconds(15));
+        Thread.Sleep(3000);
+        lock (s.Game.UpdateLock) gaps.Add(PowerMath.Distance2D(beast.Position, player.Position) - beast.ActorData.Cylinder.Ax2 - player.ActorData.Cylinder.Ax2);
+        ok &= Scenarios.Expect(gaps.Count > 0 && gaps.Min() > -0.5f && gaps[^1] < BlowReach + 1f,
+            $"a Savage Beast strikes from {gaps.LastOrDefault():0.0} units off the hero's side and never stands in him (closest {gaps.DefaultIfEmpty().Min():0.0})");
+        lock (s.Game.UpdateLock) beast.Destroy();
         return ok;
     }
 

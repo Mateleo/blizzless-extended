@@ -65,6 +65,15 @@ static class MovementChecks
             Assert(ranked.Count == 2 && Near(ranked[0], 0, 4), "It chose the step inside the other monster");
         });
 
+        check("a big monster with a short blow stops at the hero's side, not inside him (#522)", () =>
+        {
+            // A Savage Beast (radius 5, blow 3) after a Wizard (radius 1.8).
+            var stop = MoveToTargetWithPathfindAction.StopDistance(5f + 1.8f, 5f + 3f + 1.8f);
+            Assert(stop >= 6.8f - 0.01f && stop < 9.8f, $"It stopped {stop} units from the hero's middle");
+            var zombie = MoveToTargetWithPathfindAction.StopDistance(1.3f + 1.8f, 1.3f + 3f + 1.8f);
+            Assert(Math.Abs(zombie - 3.1f) < 0.01f, $"A zombie stopped {zombie} units from the hero's middle");
+        });
+
         check("a crowded monster doesn't step away from the hero", () =>
         {
             var steps = new[] { new Vector3D(6.8f, 1.8f, 0), new Vector3D(1.8f, 6.8f, 0) };
