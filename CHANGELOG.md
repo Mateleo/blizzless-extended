@@ -51,7 +51,7 @@ New changes go under a new version at the top. Once a version is tagged, it gets
 - **Monsters, NPCs and companions walk instead of jumping** ([#437](https://github.com/Mateleo/blizzless-extended/issues/437), [#444](https://github.com/Mateleo/blizzless-extended/issues/444)). They used to stumble in place, snap sideways, slide through walls and suddenly appear somewhere else, as Leah did at the inn while the zombies came in. Everything that walks now finds its way around walls and through doors and walks it at a steady pace, and what you see is where it really is.
 - **Companions stay with you.** Leah and the other escorts and followers run when you run, come back to you before they join a fight, and stop a few steps beside you. They only appear next to you when you have left them so far behind that you could not see them.
 - **NPCs stop to talk.** An NPC you click while it walks stops where it is and turns to you, then goes on its way. Leah goes back to her post at the inn after the fight and faces the room again.
-- **Monsters find their way to you.** One that chases you around a wall walks around it to reach you, and archers step out from behind corners and come closer before they shoot, instead of firing every arrow into the corner.
+- **Monsters find their way to you.** One that chases you around a wall walks around it to reach you, and archers step out from behind corners and come closer before they shoot, instead of firing every arrow into the corner. A pack that comes from one side goes round you until each has room to strike, instead of standing inside one another.
 - **Pets arrive with you.** When your hero teleports, skeletons, dogs and other pets appear beside you instead of sliding in from where you left.
 
 ### Conversations

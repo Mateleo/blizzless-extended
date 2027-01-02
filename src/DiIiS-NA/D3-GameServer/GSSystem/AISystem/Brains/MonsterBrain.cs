@@ -402,7 +402,9 @@ namespace DiIiS_NA.GameServer.GSSystem.AISystem.Brains
         }
 
         // Walks up to the target: a blow from its side, a shot from where no wall is in the way.
-        public MoveAction Chase(Actor target, float attackRange, int power)
+        public MoveAction Chase(Actor target, float attackRange, int power) => Chase(target, attackRange, power, null, 0);
+
+        private MoveAction Chase(Actor target, float attackRange, int power, Vector3D aside, int asides)
         {
             var reach = attackRange + target.ActorData.Cylinder.Ax2;
             var script = PowerLoader.CreateImplementationForPowerSNO(power);
@@ -414,12 +416,18 @@ namespace DiIiS_NA.GameServer.GSSystem.AISystem.Brains
             bool Ready() => shoots
                 ? PowerMath.Distance2D(Body.Position, target.Position) < shootFrom && !ShotIsBlocked(Body, script, target, attackRange)
                 : PowerMath.Distance2D(Body.Position, target.Position) < approach + 0.3f;
-            return new MoveAction(Body, target, approach, goalOf: () => ContactSpot(Body, target, approach))
+            // Near enough to strike, but where another one already stands: on to its own spot, or a pack that comes from one
+            // side would strike from inside each other (#269).
+            return new MoveAction(Body, target, shoots ? approach : contact * 0.8f, goalOf: () => aside != null ? target.Position + aside : ContactSpot(Body, target, approach))
             {
-                Until = () => Ready() || !CanChase(Body),
+                Until = () => Ready() && (shoots || !IsCrowded(Body)) || !CanChase(Body),
                 Arrived = () =>
                 {
-                    if (Ready() && !target.Dead && target.World == Body.World) FastAttack(target, power);
+                    if (!Ready() || target.Dead || target.World != Body.World) return;
+                    // The others stopped while it came: round the target to where there is room now.
+                    if (!shoots && asides < StepsAside && IsCrowded(Body) && StepAside(Body, target, approach) is { } step)
+                        CurrentAction = Chase(target, attackRange, power, step, asides + 1);
+                    else FastAttack(target, power);
                 },
             };
         }
@@ -428,27 +436,71 @@ namespace DiIiS_NA.GameServer.GSSystem.AISystem.Brains
         // Half the reach put a big monster with a short blow, such as a Savage Beast, inside the hero (#522).
         public static float StopDistance(float contact, float reach) => Math.Max(contact, Math.Min(reach - 0.5f, contact + 1f));
 
+        // How near the straight way from one place to another comes to a third.
+        static float Passes(Vector3D from, Vector3D to, Vector3D by)
+        {
+            float dx = to.X - from.X, dy = to.Y - from.Y, length = dx * dx + dy * dy;
+            var t = length < 0.001f ? 0f : Math.Clamp(((by.X - from.X) * dx + (by.Y - from.Y) * dy) / length, 0f, 1f);
+            return PowerMath.Distance2D(new Vector3D(from.X + dx * t, from.Y + dy * t, 0f), new Vector3D(by.X, by.Y, 0f));
+        }
+
+        static bool IsCrowded(Actor body) => body.GetObjectsInRange<Monster>(NeighbourRange).Any(other =>
+            other != body && !other.Dead && other.Visible && !other.Walking &&
+            PowerMath.Distance2D(other.Position, body.Position) < 0.9f * (body.ActorData.Cylinder.Ax2 + other.ActorData.Cylinder.Ax2));
+
+        static readonly float[] Turns = { 0f, 0.3f, -0.3f, 0.6f, -0.6f, 0.9f, -0.9f, 1.2f, -1.2f, 1.5f, -1.5f };
+
+        // Where the monsters around a target stand or are going, and how far from there this one has room.
+        static List<(Vector3D At, float Spacing)> Others(Actor body, float distance) =>
+            body.GetObjectsInRange<Monster>(distance + NeighbourRange)
+                .Where(other => other != body && !other.Dead && other.Visible)
+                .Select(other => (other.Walking ? other.Locomotor.Destination : other.Position,
+                    body.ActorData.Cylinder.Ax2 + other.ActorData.Cylinder.Ax2))
+                .ToList();
+
+        static float Crowd(List<(Vector3D At, float Spacing)> others, Vector3D spot) =>
+            others.Select(o => MathF.Max(0f, o.Spacing - PowerMath.Distance2D(o.At, spot))).Append(0f).Max();
+
+        const int StepsAside = 4;
+
+        // One beside its target with no room there: a step round it, at most as far as leads past it and not through, towards
+        // the nearest free place. As seen from the target; null when there is none.
+        static Vector3D StepAside(Actor body, Actor target, float reach)
+        {
+            const float step = 0.8f;
+            var ring = Math.Max(reach - 0.5f, body.ActorData.Cylinder.Ax2 + target.ActorData.Cylinder.Ax2);
+            var others = Others(body, ring);
+            var from = MovementHelpers.GetFacingAngle(target.Position, body.Position);
+            Vector3D Offset(float turn) => new(MathF.Cos(from + turn) * ring, MathF.Sin(from + turn) * ring, 0f);
+            for (var turn = 0.2f; turn < MathF.PI; turn += 0.2f)
+                foreach (var side in new[] { turn, -turn })
+                {
+                    var free = target.Position + Offset(side);
+                    if (!body.World.Nav.Walkable(free) || Crowd(others, free) > 0f) continue;
+                    var next = Offset(Math.Clamp(side, -step, step));
+                    if (body.World.Nav.Walkable(target.Position + next)) return next;
+                }
+            return null;
+        }
+
         // Where to stand to strike: on the side it comes from, turned aside from where other monsters stand or are going,
-        // so that a pack spreads around its target instead of queuing in one spot (#269).
+        // so that a pack spreads around its target instead of queuing in one spot (#269). Never where the way leads through it.
         public static Vector3D ContactSpot(Actor body, Actor target, float reach)
         {
             var distance = PowerMath.Distance2D(body.Position, target.Position);
             if (distance > reach + 20f) return target.Position;
-            var ring = Math.Max(reach - 0.5f, body.ActorData.Cylinder.Ax2 + target.ActorData.Cylinder.Ax2);
-            var others = body.GetObjectsInRange<Monster>(distance + NeighbourRange)
-                .Where(other => other != body && !other.Dead && other.Visible)
-                .Select(other => (At: other.Walking ? other.Locomotor.Destination : other.Position,
-                    Spacing: body.ActorData.Cylinder.Ax2 + other.ActorData.Cylinder.Ax2))
-                .ToList();
+            var touching = body.ActorData.Cylinder.Ax2 + target.ActorData.Cylinder.Ax2;
+            var ring = Math.Max(reach - 0.5f, touching);
+            var others = Others(body, distance);
             var baseAngle = distance > 0.1f ? MovementHelpers.GetFacingAngle(target.Position, body.Position) : 0f;
             Vector3D best = null;
             var bestCrowd = float.MaxValue;
-            foreach (var turn in new[] { 0f, 0.45f, -0.45f, 0.9f, -0.9f, 1.35f, -1.35f })
+            foreach (var turn in Turns)
             {
                 var angle = baseAngle + turn;
                 var spot = new Vector3D(target.Position.X + MathF.Cos(angle) * ring, target.Position.Y + MathF.Sin(angle) * ring, target.Position.Z);
-                if (!body.World.Nav.Walkable(spot)) continue;
-                var crowd = others.Select(o => MathF.Max(0f, o.Spacing - PowerMath.Distance2D(o.At, spot))).Append(0f).Max();
+                if (!body.World.Nav.Walkable(spot) || turn != 0f && Passes(body.Position, spot, target.Position) < touching - 0.25f) continue;
+                var crowd = Crowd(others, spot);
                 if (crowd <= 0f) return spot;
                 if (crowd < bestCrowd) { bestCrowd = crowd; best = spot; }
             }
