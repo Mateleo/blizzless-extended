@@ -1,14 +1,19 @@
 ﻿using System.Diagnostics;
+using DiIiS_NA.Core.MPQ;
 using DiIiS_NA.Core.MPQ.FileFormats;
 using DiIiS_NA.D3_GameServer.Core.Types.SNO;
 using DiIiS_NA.GameServer.Core.Types.Math;
+using DiIiS_NA.GameServer.Core.Types.SNO;
 using DiIiS_NA.GameServer.GSSystem.ActorSystem;
 using DiIiS_NA.GameServer.GSSystem.ActorSystem.Movement;
 using DiIiS_NA.GameServer.MessageSystem;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.ACD;
+using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Animation;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Conversation;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.NPC;
 using DiIiS_NA.GameServer.MessageSystem.Message.Definitions.World;
+using Scene = DiIiS_NA.Core.MPQ.FileFormats.Scene;
+using World = DiIiS_NA.GameServer.GSSystem.MapSystem.World;
 
 namespace HeadlessPlay;
 
@@ -92,9 +97,10 @@ internal static class ActOneInn
             }
         }
         var host = (InteractiveNPC)inn.GetActorBySNO(ActorSno._leah);
-        var post = new Vector3D(host.Position.X, host.Position.Y, host.Position.Z);
-        var facing = host.FacingAngle;
-        var crowded = StandBehind(s, leader, host);
+        // Her place as the data has it: by now she may already aim at a Risen.
+        var (post, facing) = PlaceOf(inn, host.SNO);
+        if (post == null) return "No marker places Leah in the inn";
+        var crowded = StandBehind(s, leader, host) ?? Shooting(s, leader, host);
         if (crowded != null) return crowded;
 
         var failure = ActOne.Fight(s, 46, Hear, false, TimeSpan.FromSeconds(40), false, ActorSno._zombieskinny_a_leahinn);
@@ -159,6 +165,93 @@ internal static class ActOneInn
         if (closest < 9f && stepped < 15f) return $"Leah never got farther than {stepped:0.0} units from her place";
         if (longest > 15) return $"A Risen stood {closest:0.0} units from Leah for {longest / 10f:0.0} s";
         return closest < 9f && stepped < 3f ? $"A Risen came within {closest:0.0} units and Leah never stepped back" : null;
+    }
+
+    static (Vector3D At, float Facing) PlaceOf(World world, ActorSno sno)
+    {
+        foreach (var scene in world.Scenes.Values)
+            foreach (var set in ((Scene)MPQStorage.Data.Assets[SNOGroup.Scene][scene.SceneSNO.Id].Data).MarkerSets.Distinct())
+                if (MPQStorage.Data.Assets[SNOGroup.MarkerSet].TryGetValue(set, out var asset))
+                    foreach (var marker in ((MarkerSet)asset.Data).Markers)
+                        if (marker.SNOHandle.Id == (int)sno)
+                        {
+                            var at = marker.PRTransform.Vector3D + scene.Position;
+                            var turn = marker.PRTransform.Quaternion;
+                            return (at, 2f * MathF.Atan2(turn.Vector3D.Z, turn.W));
+                        }
+        return default;
+    }
+
+    // Retail (#437): an arrow a second that hardly hurts, from where she stands while only one Risen is near and not upon
+    // her; off at a run, faster than a hero, when two are; and no walk back to her place because a pillar hides the last one.
+    static string Shooting(Session s, Bot leader, InteractiveNPC leah)
+    {
+        var inn = leah.World;
+        var risen = inn.GetActorsBySNO(ActorSno._zombieskinny_a_leahinn).Where(z => !z.Dead).ToList();
+        if (risen.Count < 3 || !leah.TryGetDynamicID(leader.Player, out var id)) return "Too few Risen left to see how Leah shoots";
+        var lives = risen.ToDictionary(z => z, z => z.Attributes[GameAttributes.Hitpoints_Cur]);
+        foreach (var z in risen) z.Disable = true;
+        try
+        {
+            int Arrows(GameMessage since) => leader.Client.MessagesAfter(since).OfType<PlayAnimationMessage>()
+                .Count(m => m.ActorID == id && m.tAnim[0].AnimationSNO == (int)AnimationSno.leah_bow_attack_01);
+            List<ACDTranslateNormalMessage> Walks(GameMessage since) => leader.Client.MessagesAfter(since).OfType<ACDTranslateNormalMessage>().Where(m => m.ActorId == id).ToList();
+            bool Free(Vector3D at) => inn.Nav.Walkable(at) && inn.Nav.Clearance(at) > 2f;
+            var floor = Enumerable.Range(0, 60 * 60).Select(i => inn.Nav.OnGround(new Vector3D(65f + i % 60 * 1.5f, 30f + i / 60 * 1.5f, 0.1f))).Where(Free).ToList();
+            float ToLeah(Vector3D at) => MovementHelpers.GetDistance(at, leah.Position);
+
+            // Where she has room, with the others out of the way and one Risen eight units off.
+            string Place(Func<Vector3D, int, bool> near, string what)
+            {
+                if (!s.WaitUntil(() => !leah.Walking, TimeSpan.FromSeconds(6))) return "Leah never stops running";
+                lock (s.Game.UpdateLock)
+                    for (var i = 0; i < risen.Count; i++)
+                    {
+                        var spot = floor.Where(at => near(at, i) && risen.Take(i).All(z => MovementHelpers.GetDistance(z.Position, at) > 2f)).MinBy(ToLeah);
+                        if (spot == null) return $"The inn has no spot for {what}";
+                        MovementAudit.Stage(risen[i], spot);
+                    }
+                return null;
+            }
+
+            var failure = Place((at, i) => i == 0 ? ToLeah(at) is > 7f and < 9f && inn.HasClearShot(leah.Position, at) : ToLeah(at) > 16f, "one Risen near Leah");
+            if (failure != null) return failure;
+            var before = risen.Sum(z => z.Attributes[GameAttributes.Hitpoints_Cur]);
+            var mark = leader.Client.MarkInbox();
+            Thread.Sleep(5000);
+            var (arrows, steps) = (Arrows(mark), Walks(mark).Count(m => MovementHelpers.GetDistance(m.Position, leah.Position) > 1f));
+            var hurt = before - risen.Sum(z => z.Attributes[GameAttributes.Hitpoints_Cur]);
+            Log.Info($"Leah in the inn: {arrows} arrows in 5 s took {hurt:0.00} of {before:0.0} life, {steps} walks");
+            if (steps > 0) return "Leah runs from a single Risen eight units off";
+            if (arrows is < 4 or > 6) return $"Leah shot {arrows} times in 5 s, not once a second";
+            if (hurt > 0.2f) return $"{arrows} of Leah's arrows took {hurt:0.0} life";
+
+            failure = Place((at, i) => i < 2 ? ToLeah(at) is > 6.5f and < 9f : ToLeah(at) > 16f, "two Risen near Leah");
+            if (failure != null) return failure;
+            mark = leader.Client.MarkInbox();
+            if (!s.WaitUntil(() => Walks(mark).Any(m => m.AnimationTag == (int)AnimationTags.Run), TimeSpan.FromSeconds(4))) return "Leah lets two Risen close in";
+            var speed = Walks(mark).Max(m => m.MovementSpeed ?? 0f);
+            if (speed is < 0.38f or > 0.47f) return $"Leah runs at {speed:0.00} units a tick, retail 0.42";
+
+            // Away from her place, with a pillar between her and all of them.
+            bool Hides(Vector3D her, Vector3D at) => MovementHelpers.GetDistance(her, at) is > 8f and < 38f && !inn.HasClearShot(her, at);
+            var corner = floor.Where(her => MovementHelpers.GetDistance(her, leah.CheckPointPosition) > 10f).FirstOrDefault(her => floor.Count(at => Hides(her, at)) > 40);
+            if (corner == null) return "No pillar hides anything in the inn";
+            lock (s.Game.UpdateLock) MovementAudit.Stage(leah, corner);
+            failure = Place((at, _) => Hides(leah.Position, at), "Risen behind a pillar");
+            if (failure != null) return failure;
+            mark = leader.Client.MarkInbox();
+            return s.WaitUntil(() => Arrows(mark) >= 2, TimeSpan.FromSeconds(7)) ? null : "Leah finds no shot at Risen behind a pillar";
+        }
+        finally
+        {
+            lock (s.Game.UpdateLock)
+                foreach (var (z, life) in lives)
+                {
+                    z.Disable = false;
+                    if (!z.Dead) z.Attributes[GameAttributes.Hitpoints_Cur] = life;
+                }
+        }
     }
 
     static string VisitInn(Session s)

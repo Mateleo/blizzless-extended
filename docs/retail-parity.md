@@ -138,7 +138,7 @@ Retail data and footage don't give these. Correct them if a clip does.
 - **Monster count:** one pack per 4000 square units of walkable ground at most, set so that Act I's open areas have what a full
   retail video shows, four to nine monsters per 10,000 (`density`). Small caves hold about twelve, not six to nine. The
   populations' own `Density` fits no single unit.
-- **Act I:** the dying guard's spot, which blows Cain parries, how Leah gives ground in the inn, the number of cultists at the
+- **Act I:** the dying guard's spot, which blows Cain parries, where Leah runs to in the inn and how close the Risen must be (`innleah`), the number of cultists at the
   Drowned Temple, the brigands' variants, and that topic 141854 waits for 72221/43.
 - **Act II:** three people per evacuation cart. The cultists' footprints all show at once; live reveals them in stretches.
 - **Act III:** wave sizes of the lift and catapult events, five turns of the winch, and where Azmodan's head appears in the

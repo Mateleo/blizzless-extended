@@ -194,7 +194,7 @@ recordings.
 | `escorts` | 2 | NPC replacement, catch-up and dismissal in each act |
 | `escortstory` | 1 | Who follows the hero at which step |
 | `escortcatchup` | 1 | Companions keep up with a hero in a hurry |
-| `innleah` | 1 | Leah at the inn (#437) fights the zombies and goes back to her post, facing the way she did |
+| `innleah` | 1 | Leah at the inn (#437) shoots once a second and hardly hurts, leaves a lone Risen alone but runs from two, looks for a clear shot behind a pillar, and goes back to her post, facing the way she did |
 | `escortwinding` | 1 | Leah follows the hero through the Cathedral's corridors, never through a wall, and stops beside him |
 | `adria` | 2 | The right Adria in Act III's armory |
 | `hiddenmarkers` | 1 | Actors that wait for the story stay hidden until then |

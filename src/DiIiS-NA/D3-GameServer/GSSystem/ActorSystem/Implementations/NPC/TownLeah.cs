@@ -27,9 +27,10 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem.Implementations
 			Attributes[GameAttributes.Level] = 1;
 			Attributes[GameAttributes.Hitpoints_Max] = 100000;
 			Attributes[GameAttributes.Hitpoints_Cur] = Attributes[GameAttributes.Hitpoints_Max_Total];
-			Attributes[GameAttributes.Attacks_Per_Second] = 1.2f;
-			Attributes[GameAttributes.Damage_Weapon_Min, 0] = 5f;
-			Attributes[GameAttributes.Damage_Weapon_Delta, 0] = 5f;
+			// Retail (#437's clip): an arrow a second, and ten of them leave a Risen's life bar full. The hero has to kill them.
+			Attributes[GameAttributes.Attacks_Per_Second] = 1f;
+			Attributes[GameAttributes.Damage_Weapon_Min, 0] = 0.01f;
+			Attributes[GameAttributes.Damage_Weapon_Delta, 0] = 0f; // any other delta counts as at least 1
 			WalkSpeed = 0.3f * monsterData.AttributeModifiers[129];
 		}
 
