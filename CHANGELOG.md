@@ -46,6 +46,8 @@ New changes go under a new version at the top. Once a version is tagged, it gets
 - **The cinematic at the end of an act plays again** ([#514](https://github.com/Mateleo/blizzless-extended/issues/514)). Leaving Act I for Caldeum shows Cain's funeral before the Act II map, as in the live game, and the end of Acts II, III and IV shows the Black Soulstone, Heaven's gate and the Reaper of Souls opening before their maps. Before, only the map played. Everyone in the party sees it; a hero who joins afterwards does not.
 - **Adria's hut is searched as soon as you step in** ([#442](https://github.com/Mateleo/blizzless-extended/issues/442)). The objective waited until you stood right by the hole in the floor, so you could fight through the hut, break its furniture and still not hear Leah's "Look, a hidden cellar! Follow me!". It now ends at the doorway, as in the live game.
 
+- **The dying guard on Cathedral Level 1 really crawls** ([#363](https://github.com/Mateleo/blizzless-extended/issues/363)). He played his crawl without moving. He now lies still until you come near, drags himself a few steps towards you while he speaks, and dies where he got to.
+
 ### Walking
 
 - **Monsters, NPCs and companions walk instead of jumping** ([#437](https://github.com/Mateleo/blizzless-extended/issues/437), [#444](https://github.com/Mateleo/blizzless-extended/issues/444)). They used to stumble in place, snap sideways, slide through walls and suddenly appear somewhere else, as Leah did at the inn while the zombies came in. Everything that walks now finds its way around walls and through doors and walks it at a steady pace, and what you see is where it really is.
