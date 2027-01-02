@@ -22,7 +22,7 @@ internal static class ActOneStory
     static readonly Vector3D CellarLadder = new(149.85f, 60.33f, 0f), BookLocation = new(71.57f, 67.17f, 0f);
     static readonly Vector3D BridgeEdge = new(120.37f, 125.29f, 0.91f), CainRunTo = new(120.68f, 164.23f, 0.24f);
     // Retail (streamable yxncty), against the marker Cain runs to: where he gets up, and how far he backs away.
-    static readonly Vector3D GetsUp = new(118.9f, 161.5f, 0.3f), BackedAway = new(118.8f, 167.7f, 0.2f);
+    static readonly Vector3D GetsUp = new(118.9f, 161.5f, 0.3f), BackedAway = new(118.8f, 167.7f, 0.2f), RubbleOnTheLedge = new(115.13f, 131.14f, 22.11f);
     const int WalkBack = 397344, Fall = 69808, GetUp = 69810;
     static readonly Vector3D KingGhost = new(119.92f, 116.08f, 1.27f);
     static readonly Vector3D Bookshelf = new(85.64f, 158.13f, 0.26f);
@@ -317,6 +317,14 @@ internal static class ActOneStory
         if (Distance(backed, BackedAway) > 1f) return $"Cain backed away to {backed}, not to {BackedAway}";
         if (MathF.Cos(back.Move.Angle.Value - backToTheBridge) < 0.9f) return "Cain turned his back on the king";
         if ((forward.At - back.At).TotalSeconds is var stands and (< 13.9 or > 15.1)) return $"Cain came forward {stands:0.0} s after he had begun to back away, not 14.5";
+
+        // Three lots of rubble fall into the pit; the one that hangs over the ledge comes down with it, not on Cain.
+        var rubble = Appeared(bot, since, ActorSno._trdun_cain_intro_falling_rocks_a).DistinctBy(r => r.Id)
+            .Select(r => (r.Position, Falls: bot.Client.Since(start).Where(e => e.Message is PlayAnimationMessage play && play.ActorID == r.Id).Select(e => e.At).ToList())).ToList();
+        if (rubble.Any(r => r.Falls.Count > 1)) return "The same rubble falls twice";
+        if (rubble.Where(r => Distance(r.Position, RubbleOnTheLedge) < 1f).SelectMany(r => r.Falls).ToList() is not [var onTheLedge] || onTheLedge < collapse + TimeSpan.FromSeconds(1))
+            return "The rubble over the ledge did not fall with the ledge";
+        if (rubble.Count(r => r.Falls.Count == 1 && r.Falls[0] < collapse) != 3) return "Three lots of rubble did not fall before the ledge gave way";
 
         if (SkeletonSpots.Any(spot => ends.Count(end => Distance(end, spot) <= 1f) != 1)) return $"The skeletons stopped at {string.Join("; ", ends)}";
 

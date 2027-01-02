@@ -35,6 +35,12 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem.QuestEvents.Implementations.A
 		static readonly Vector3D CameraProxy = new(116.98f, 134.07f, -0.23f);
 		static readonly Vector3D KingGhost = new(119.92f, 116.08f, 1.27f);
 
+		// The rubble markers: three over the pit, one over the ledge itself.
+		static readonly Vector3D FallingPieces = new(152.96f, 141.3f, 44.31f);
+		static readonly Vector3D Debris = new(155f, 149.04f, 47.88f);
+		static readonly Vector3D Debris1 = new(115.13f, 131.14f, 22.11f);
+		static readonly Vector3D Debris2 = new(153.13f, 152.63f, 48.35f);
+
 		// Each skeleton keeps its own line from the marker it stands at, so that the three never bunch up: through the
 		// archway, across the ledge and to where it stops, in seconds after Cain has set out.
 		static readonly (Vector3D Place, float At)[][] ChaseLines =
@@ -84,18 +90,22 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem.QuestEvents.Implementations.A
 				.Wait(2f)
 				.Then(() => Say(CainRunning))
 				.Wait(0.5f)
-				.Then(DropRocks)
+				.Then(() => DropRocks(FallingPieces))
 				.Wait(0.5f)
 				.Then(() => Chase(scene))
 				.WalkTimed(_cainRunning, BridgeEdge, 123, RunTag)
 				.Then(() => _cainRunning.PlayActionAnimation(AnimationSno.cain_emote_lookup))
 				.Wait(0.9f)
-				.Then(DropRocks)
-				.Wait(2.2f)
+				.Then(() => DropRocks(Debris))
+				.Wait(0.5f)
+				.Then(() => DropRocks(Debris2))
+				.Wait(1.7f)
 				.WalkTimed(_cainRunning, PastTheBridge, 84, RunTag)
 				.Then(() => _bridge?.PlayAnimation(5, AnimationSno.trdun_cath_cain_intro_bridge_falling))
 				.Then(() => Stumble(scene))
-				.Wait(SkeletonsFall / 60f)
+				.Wait(1.3f)
+				.Then(() => DropRocks(Debris1))
+				.Wait(SkeletonsFall / 60f - 1.3f)
 				.Then(DropSkeletons)
 				.Wait(GhostRises)
 				.Then(RaiseGhost)
@@ -199,11 +209,9 @@ namespace DiIiS_NA.GameServer.GSSystem.QuestSystem.QuestEvents.Implementations.A
 		int BackAway(Vector3D to, int ticks) => _cainRunning.MoveScripted(to, MovementHelpers.GetFacingAngle(to, _cainRunning.Position),
 			MovementHelpers.GetDistance(_cainRunning.Position, to) / ticks, WalkBackTag);
 
-		void DropRocks()
-		{
-			foreach (var rocks in _world.GetActorsBySNO(ActorSno._trdun_cain_intro_falling_rocks_a))
-				rocks.PlayAnimation(5, AnimationSno.trdun_cain_intro_falling_rocks_a_falling);
-		}
+		void DropRocks(Vector3D from) => _world.GetActorsBySNO(ActorSno._trdun_cain_intro_falling_rocks_a)
+			.FirstOrDefault(rocks => MovementHelpers.GetDistance(rocks.Position, from) < 1f)
+			?.PlayAnimation(5, AnimationSno.trdun_cain_intro_falling_rocks_a_falling);
 
 		void DropSkeletons()
 		{
