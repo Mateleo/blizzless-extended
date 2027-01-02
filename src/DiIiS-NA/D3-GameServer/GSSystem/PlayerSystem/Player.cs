@@ -2715,10 +2715,14 @@ public class Player : Actor, IMessageConsumer, IUpdateable
                 ExpBonusData.MonsterAttacked(InGameClient.Game.TickCounter);
             PilotTrace.OnInteract(this, actor);
             actor.OnTargeted(this, message);
+            // Talked to on its way, an NPC stops where the client shows it and turns to the hero for a while.
+            if (actor is not Monster && actor.Walking) actor.Locomotor.Hold(this, HoldForTalk);
         }
 
         ExpBonusData.Check(2);
     }
+
+    private const int HoldForTalk = 180;
 
     private int _hackCounter = 0;
 

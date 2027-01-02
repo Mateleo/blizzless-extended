@@ -162,7 +162,7 @@ internal static class EscortChecks
             lock (s.Game.UpdateLock)
             {
                 escort.Brain.DeActivate();
-                escort.Position = new Vector3D(start);
+                MovementAudit.Stage(escort, new Vector3D(start));
                 var attack = new PowerAction(escort, 30592, owner);
                 attack.Start(s.Game.TickCounter);
                 ok &= Scenarios.Expect(attack.Done, $"{act}: out-of-range escort attack released");

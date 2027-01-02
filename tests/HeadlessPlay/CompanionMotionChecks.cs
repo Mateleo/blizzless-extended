@@ -231,8 +231,9 @@ internal static class CompanionMotionChecks
 
             ok &= Expect(s.WaitUntil(() => !blockingMayor.Visible && unblockedMayor.Visible && unblockedMayor.IsRevealedToPlayer(p0), Soon),
                 "Part B: unblocked mayor (116077) revealed at 72221/-1");
-            ok &= Expect(unblockedMayor.TryGetDynamicID(p0, out var dyn) &&
-                s.Bot0.Client.MessagesAfter(mark).OfType<ACDEnterKnownMessage>().Any(m => m.ActorID == dyn),
+            // The server has shown it; the message may still be on its way.
+            ok &= Expect(s.WaitUntil(() => unblockedMayor.TryGetDynamicID(p0, out var dyn) &&
+                s.Bot0.Client.MessagesAfter(mark).OfType<ACDEnterKnownMessage>().Any(m => m.ActorID == dyn), Soon),
                 "Part B: client received ACDEnterKnown for unblocked mayor marker");
 
             Thread.Sleep(1000);
@@ -479,7 +480,12 @@ internal static class CompanionMotionChecks
                 if (worldSno == WorldSno.trout_town)
                 {
                     var far = MovementHelpers.OnGround(world, new Vector3D(2845f, 2935f, 24f));
-                    lock (s.Game.UpdateLock) player.Teleport(far);
+                    lock (s.Game.UpdateLock)
+                    {
+                        // In the middle of a walk, whose rest must not pull it back from the hero's side.
+                        hireling.Locomotor.Go(start);
+                        player.Teleport(far);
+                    }
                     ok &= Expect(s.WaitUntil(() => hireling.IsRevealedToPlayer(player), Soon), $"Part E ({label}): hireling revealed after teleport");
                     var farDist = MovementHelpers.GetDistance(hireling.Position, player.Position);
                     ok &= Expect(farDist > 1.5f && farDist < 10f && MovementHelpers.IsWalkable(world, hireling.Position),

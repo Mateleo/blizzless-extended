@@ -276,6 +276,8 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 
 			World?.Leave(this);
 
+			Movement.MovementEvents.Note(this, Position, position, Movement.MoveCause.World);
+			_locomotor?.Halt();
 			World = world;
 			Position = position;
 
@@ -348,14 +350,16 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 		// world to a player (its own actor destroyed and created again): two Vortex pulls in a row crashed the 2.8 client.
 		public void Snap(Vector3D position)
 		{
-			if (this is not Player) { Teleport(position); return; }
+			if (this is not Player) { Teleport(position, Movement.MoveCause.Power); return; }
 			Position = position;
 			World.BroadcastIfRevealed(plr => new ACDTranslateSyncMessage { ActorId = DynamicID(plr), Position = Position, Snap = true }, this);
 		}
 
-		public void Teleport(Vector3D position)
+		public void Teleport(Vector3D position, Movement.MoveCause cause = Movement.MoveCause.Teleport)
 		{
 			var from = Position;
+			Movement.MovementEvents.Note(this, from, position, cause);
+			_locomotor?.Halt();
 			Position = position;
 			CurrentDestination = position;
 			if (this is Player player)
@@ -391,7 +395,9 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 						!Movement.MovementHelpers.IsWalkableLine(World, companion.Position, position))
 					{
 						var spot = Movement.MovementHelpers.Beside(World, position, angleOffset: slot * 2.1f);
+						Movement.MovementEvents.Note(companion, companion.Position, spot, Movement.MoveCause.WithHero);
 						foreach (var other in World.Players.Values) companion.Unreveal(other);
+						companion._locomotor?.Halt();
 						companion.Position = spot;
 						companion.CurrentDestination = spot;
 						companion.RefreshRevealState();
@@ -417,13 +423,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 					if (World.GetActorByGlobalId(fol.Key) is Minion minion)
 					{
 						minion.Brain.DeActivate();
-						if (minion.QuestFollower)
-							MoveCompanionOnTeleport(minion);
-						else
-						{
-							minion.Position = position;
-							minion.CurrentDestination = position;
-						}
+						MoveCompanionOnTeleport(minion);
 						minion.Brain.Activate();
 					}
 				}
@@ -472,6 +472,9 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 					Vector3D correctPosition = Position + new Vector3D((float)Math.Cos(angle) * radius, (float)Math.Sin(angle) * radius, 0);
 					if (World.CheckLocationForFlag(correctPosition, DiIiS_NA.Core.MPQ.FileFormats.Scene.NavCellFlags.AllowWalk))
 					{
+						// Put back on the floor out of a wall: a placement, not a walk.
+						Movement.MovementEvents.Note(this, Position, correctPosition, Movement.MoveCause.Teleport);
+						_locomotor?.Halt();
 						Position = correctPosition;
 						World.BroadcastIfRevealed(ACDWorldPositionMessage, this);
 						return;
@@ -949,6 +952,9 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 
 				player.RevealedObjects.TryAdd(GlobalID, objId);
 
+				// Nobody saw it, so its walk may have stood still: show it where it is by now.
+				_locomotor?.CatchUp();
+
 				var gbIdBank = new int[AffixList.Count];
 				int i = 0;
 				foreach (var affix in AffixList)
@@ -967,6 +973,7 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 				// drops every VisualInventoryMessage. A Minion is sent without, so Leah lost her bow by following (#307).
 				if (CarriesBow) msg.Flags |= 0x1;
 
+				Movement.MovementEvents.Shown?.Invoke(player, this, objId);
 				player.InGameClient.SendMessage(msg);
 
 				if (this is not Projectile && this is not Item)
@@ -1057,6 +1064,9 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 				#endregion
 
 				if (HasScriptedIdle) player.InGameClient.SendMessage(IdleMessage(player, _idleTag, _idlePose));
+
+				// Seen while it walks: the client would draw it standing until its next walk, then warp it along.
+				_locomotor?.Revealed(player, objId);
 
 				Revealed?.Invoke(player);
 
@@ -1461,78 +1471,38 @@ namespace DiIiS_NA.GameServer.GSSystem.ActorSystem
 
 		#region movement
 
+		private Movement.Locomotor _locomotor;
+
+		public Movement.Locomotor Locomotor => _locomotor ??= new Movement.Locomotor(this);
+
+		// Something else moves the actor now: a power, a push, a teleport.
+		public void HaltWalk() => _locomotor?.Halt();
+
+		public bool Walking => _locomotor?.Moving == true;
+
+		public bool IsWalkingScripted => _locomotor is { Moving: true, Scripted: true };
+
+		// A scripted walk along the navmesh; the way it faces is the way it goes.
 		public void Move(Vector3D point, float facingAngle, float? speed = null)
 		{
 			CurrentDestination = point;
-			if (point == Position) return;
-			SetFacingRotation(facingAngle);
-
-			int aniTag;
-			if (AnimationSet == null)
-				aniTag = -1;
-			else if (speed != null)
-				aniTag = Gait(speed.Value);
-			else if (AnimationSet.TagExists(DiIiS_NA.Core.MPQ.FileFormats.AnimationTags.Walk) && !(this is Minion) && !(this is Hireling))
-				aniTag = AnimationSet.GetAnimationTag(DiIiS_NA.Core.MPQ.FileFormats.AnimationTags.Walk);
-			else if (AnimationSet.TagExists(DiIiS_NA.Core.MPQ.FileFormats.AnimationTags.Run))
-				aniTag = AnimationSet.GetAnimationTag(DiIiS_NA.Core.MPQ.FileFormats.AnimationTags.Run);
-			else
-				aniTag = -1;
-			World?.BroadcastIfRevealed(plr => new ACDTranslateNormalMessage
-			{
-				ActorId = DynamicID(plr),
-				Position = point,
-				Angle = facingAngle,
-				SnapFacing = false,
-				MovementSpeed = speed ?? WalkSpeed,
-				MoveFlags = 0,
-				AnimationTag = aniTag
-			}, this);
+			if (World == null || Movement.MovementHelpers.GetDistance(Position, point) < 0.1f) return;
+			Locomotor.Go(point, speed ?? 0f, scripted: true);
 		}
 
-		private int Gait(float speed)
-		{
-			if (AnimationSet == null) return -1;
-			foreach (var gait in speed >= 0.2f
-				? new[] { DiIiS_NA.Core.MPQ.FileFormats.AnimationTags.Run, DiIiS_NA.Core.MPQ.FileFormats.AnimationTags.Walk }
-				: new[] { DiIiS_NA.Core.MPQ.FileFormats.AnimationTags.Walk, DiIiS_NA.Core.MPQ.FileFormats.AnimationTags.Run })
-				if (AnimationSet.TagExists(gait)) return AnimationSet.GetAnimationTag(gait);
-			return -1;
-		}
-
-		public int MoveScripted(Vector3D dest, float facingAngle, float speed, int animationTag = -1, int maxTicksToWalk = 0)
+		// A scripted walk; a facing away from the way it goes walks it backwards. Returns the ticks it takes.
+		public int MoveScripted(Vector3D dest, float facingAngle, float speed, int animationTag = -1)
 		{
 			if (speed <= 0f) speed = WalkSpeed;
-			float distance = Movement.MovementHelpers.GetDistance(Position, dest);
-			if (World == null || distance < 0.1f || speed <= 0f) return 0;
-
-			if (animationTag == -1) animationTag = Gait(speed);
-
-			SetFacingRotation(facingAngle);
-			World.BroadcastIfRevealed(plr => new ACDTranslateNormalMessage
-			{
-				ActorId = DynamicID(plr),
-				Position = dest,
-				Angle = facingAngle,
-				SnapFacing = false,
-				MovementSpeed = speed,
-				MoveFlags = 0,
-				AnimationTag = animationTag,
-				MaxTicksToWalk = maxTicksToWalk > 0 ? maxTicksToWalk : null
-			}, this);
-			CurrentDestination = dest;
-			Position = dest;
-			var ticks = (int)Math.Ceiling(distance / speed);
-			_scriptedWalkEnd = World.Game.TickCounter + ticks;
-			return ticks;
+			if (World == null || Movement.MovementHelpers.GetDistance(Position, dest) < 0.1f || speed <= 0f) return 0;
+			var ahead = Movement.MovementHelpers.GetFacingAngle(Position, dest);
+			var turn = MathF.Abs(MathF.IEEERemainder(facingAngle - ahead, MathF.PI * 2f));
+			Locomotor.Go(dest, speed, animation: animationTag, facing: turn > 0.3f ? facingAngle : null, scripted: true);
+			return Movement.Locomotor.TicksFor(Locomotor.PlannedLength, speed);
 		}
 
-		private int _scriptedWalkEnd;
-
-		public bool IsWalkingScripted => World != null && World.Game.TickCounter < _scriptedWalkEnd;
-
-		public int MoveScripted(Vector3D dest, float speed, int animationTag = -1, int maxTicksToWalk = 0) =>
-			MoveScripted(dest, Movement.MovementHelpers.GetFacingAngle(Position, dest), speed, animationTag, maxTicksToWalk);
+		public int MoveScripted(Vector3D dest, float speed, int animationTag = -1) =>
+			MoveScripted(dest, Movement.MovementHelpers.GetFacingAngle(Position, dest), speed, animationTag);
 
 		public void MoveSnapped(Vector3D point, float facingAngle)
 		{

@@ -70,6 +70,8 @@ namespace DiIiS_NA.GameServer.GSSystem.AISystem
 			if (State == BrainState.Dead || Body?.World == null || State == BrainState.Off)
 				return;
 
+			// A scene walks it: the brain takes over again when the walk ends.
+			if (Body.IsWalkingScripted) return;
 			Think(tickCounter);
 			Perform(tickCounter);
 		}

@@ -12,9 +12,7 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 	{
 		static readonly Logger Logger = LogManager.CreateLogger();
 
-		// The 2.8.0 client (FUN_1407eb7f0) warps a remote actor straight to dest whenever its remaining distance
-		// is >= 15 units and client collision triggers. Keep every scripted leg comfortably below that threshold.
-		public const float MaxClientStep = 12f;
+		public const float MaxClientStep = Locomotor.MaxLeg;
 
 		private readonly LinkedList<Func<int?>> _steps = new();
 		private readonly Func<bool> _goesOn;
@@ -49,59 +47,30 @@ namespace DiIiS_NA.GameServer.GSSystem.GameSystem
 			Walk(() => actor, () => to, () => speed, animationTag);
 
 		public SceneScript Walk(Func<Actor> actor, Func<Vector3D> to, Func<float> speed, int animationTag = -1) =>
-			AddWalk(actor, to, dist =>
-			{
-				var s = speed();
-				return s > 0f ? Math.Max(1, (int)Math.Ceiling(dist / s)) : 0;
-			}, animationTag);
+			AddWalk(actor, to, (_, _) => speed(), animationTag);
 
 		public SceneScript WalkTimed(Actor actor, Vector3D to, int totalTicks, int animationTag = -1) =>
-			AddWalk(() => actor, () => to, _ => Math.Max(1, totalTicks), animationTag);
+			AddWalk(() => actor, () => to, (walker, length) => length / Math.Max(1, totalTicks), animationTag);
 
-		private SceneScript AddWalk(Func<Actor> getActor, Func<Vector3D> getDest, Func<float, int> getTicks, int animationTag)
+		// The next step waits until the walk ends: it arrives, or finds no way and stands.
+		private SceneScript AddWalk(Func<Actor> getActor, Func<Vector3D> getDest, Func<Actor, float, float> getSpeed, int animationTag)
 		{
+			Actor actor = null;
+			var session = 0;
 			return Add(() =>
 			{
-				var actor = getActor();
+				if (session != 0)
+					return actor.World == null || actor.Locomotor.Session != session || !actor.Locomotor.Moving ? 0 : null;
+				actor = getActor();
 				var dest = getDest();
 				if (actor?.World == null || dest == null) return 0;
-				var start = actor.Position;
-				var dist = MovementHelpers.GetDistance(start, dest);
-				if (dist < 0.1f) return 0;
-				var totalTicks = getTicks(dist);
-				if (totalTicks <= 0) return 0;
-
-				var segments = Math.Max(1, (int)Math.Ceiling(dist / MaxClientStep));
-				var remaining = totalTicks;
-				var firstTicks = 0;
-				LinkedListNode<Func<int?>> after = _steps.First;
-				for (var i = 1; i <= segments; i++)
-				{
-					var t = (float)i / segments;
-					var segEnd = i == segments
-						? dest
-						: new Vector3D(start.X + (dest.X - start.X) * t, start.Y + (dest.Y - start.Y) * t, start.Z + (dest.Z - start.Z) * t);
-					var segTicks = i == segments ? Math.Max(1, remaining) : Math.Max(1, (int)Math.Round((float)remaining / (segments - i + 1)));
-					remaining -= segTicks;
-					if (i == 1)
-					{
-						var segSpeed = MovementHelpers.GetDistance(actor.Position, segEnd) / segTicks;
-						firstTicks = actor.MoveScripted(segEnd, segSpeed, animationTag);
-					}
-					else
-					{
-						var capturedEnd = segEnd;
-						var capturedTicks = segTicks;
-						after = _steps.AddAfter(after, () =>
-						{
-							if (actor.World == null) return 0;
-							var segDist = MovementHelpers.GetDistance(actor.Position, capturedEnd);
-							if (segDist < 0.1f) return 0;
-							return actor.MoveScripted(capturedEnd, segDist / capturedTicks, animationTag);
-						});
-					}
-				}
-				return firstTicks;
+				var plan = actor.World.Nav.Plan(actor.Position, dest, actor.ActorData.Cylinder.Ax2, actor.World.Game.TickCounter);
+				var length = plan?.Length(actor.Position) ?? MovementHelpers.GetDistance(actor.Position, dest);
+				if (length < 0.1f) return 0;
+				var speed = getSpeed(actor, length);
+				if (speed <= 0f) return 0;
+				session = actor.Locomotor.Go(dest, speed, animation: animationTag, scripted: true);
+				return actor.Locomotor.Moving ? null : 0;
 			});
 		}
 

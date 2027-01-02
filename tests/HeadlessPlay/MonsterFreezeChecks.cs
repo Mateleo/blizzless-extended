@@ -151,14 +151,14 @@ internal static class MonsterFreezeChecks
                 $"ranged Monster at 50 u walks into range and hits the hero (dist={PowerMath.Distance2D(farArcher.Position, player.Position):0.0}u)");
             lock (s.Game.UpdateLock) farArcher.Destroy();
 
-            // 3. MoveToTargetWithPathfindAction stopping because no player is within chase range must NOT start FastAttack.
+            // 3. A chase stopping because no player is within chase range must NOT start FastAttack.
             Monster walker;
             var farPos = new Vector3D(center.X + 150f, center.Y, center.Z);
             lock (s.Game.UpdateLock)
             {
                 player.Teleport(farPos);
                 walker = (Monster)arena.SpawnMonster(ActorSno._graverobber_b, new Vector3D(center));
-                walker.Brain.CurrentAction = new MoveToTargetWithPathfindAction(walker, player, 12f, MeleePower);
+                walker.Brain.CurrentAction = ((MonsterBrain)walker.Brain).Chase(player, 12f, MeleePower);
             }
             // Drive the monster's brain past its 30-tick step even though the hero is beyond the 100 u world update radius.
             var walkEnded = s.WaitUntil(() =>
@@ -166,7 +166,7 @@ internal static class MonsterFreezeChecks
                 lock (s.Game.UpdateLock)
                 {
                     walker.Brain.Update(s.Game.TickCounter);
-                    return walker.Brain.CurrentAction is not MoveToTargetWithPathfindAction;
+                    return walker.Brain.CurrentAction is not MoveAction;
                 }
             }, TimeSpan.FromSeconds(5));
             ok &= Expect(walkEnded && walker.Brain.CurrentAction == null,

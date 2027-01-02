@@ -48,9 +48,9 @@ internal static class MonsterReachChecks
 
     private static long Mark(Player hero) => PilotTrace.Query(long.MaxValue, hero.Toon.Name, null, null, 0).Item2;
 
-    private static int Hits(long since, Player hero, int power) =>
+    private static int Hits(long since, Player hero, int power, Actor by = null) =>
         PilotTrace.Query(since, hero.Toon.Name, new HashSet<string> { "hit" }, null, 0, 10000).Events
-            .Count(e => (string)e.Data["dir"] == "in" && (int)e.Data["power"] == power);
+            .Count(e => (string)e.Data["dir"] == "in" && (int)e.Data["power"] == power && (by == null || (uint)e.Data["attacker"] == by.GlobalID));
 
     private static void Go(Session s, Player player, Vector3D to)
     {
@@ -76,7 +76,8 @@ internal static class MonsterReachChecks
                 since = Mark(player);
                 world.PowerManager.RunPower(zombie, Swing, player.GlobalID);
             }
-            var hit = s.WaitUntil(() => Hits(since, player, Swing) > 0, TimeSpan.FromSeconds(2));
+            // Only this zombie's blow: a Risen wandering in from the town must not count for it.
+            var hit = s.WaitUntil(() => Hits(since, player, Swing, zombie) > 0, TimeSpan.FromSeconds(2));
             lock (s.Game.UpdateLock) zombie.Destroy();
             return hit;
         }
@@ -107,6 +108,25 @@ internal static class MonsterReachChecks
         ok &= Scenarios.Expect(struck.Count == pack.Count && farthest < BlowReach + 1f,
             $"{struck.Count} of {pack.Count} zombies strike, from {farthest:0.0} units at most");
         lock (s.Game.UpdateLock) foreach (var zombie in pack) zombie.Destroy();
+
+        // #269: four that come from the same place don't strike from inside each other.
+        pack.Clear();
+        struck.Clear();
+        lock (s.Game.UpdateLock)
+            for (var i = 0; i < 4; i++) pack.Add((Monster)world.SpawnMonster(ActorSno._zombieskinny_b, new Vector3D(spot.X + 22f, spot.Y, spot.Z)));
+        var nearest = 0f;
+        s.WaitUntil(() =>
+        {
+            lock (s.Game.UpdateLock)
+            {
+                foreach (var risen in pack.Where(z => z.Brain?.CurrentAction is DiIiS_NA.GameServer.GSSystem.ActorSystem.Actions.PowerAction)) struck.Add(risen);
+                nearest = pack.SelectMany((a, i) => pack.Skip(i + 1).Select(b => PowerMath.Distance2D(a.Position, b.Position))).Min();
+            }
+            return struck.Count == pack.Count;
+        }, TimeSpan.FromSeconds(25));
+        ok &= Scenarios.Expect(struck.Count == pack.Count && nearest > 2f,
+            $"{struck.Count} of {pack.Count} Risen from one place strike, the closest two {nearest:0.0} units apart, each {pack[0].ActorData.Cylinder.Ax2:0.0} wide, {string.Join(" ", pack.Select(z => $"{PowerMath.Distance2D(z.Position, player.Position):0.0}"))} from the hero");
+        lock (s.Game.UpdateLock) foreach (var risen in pack) risen.Destroy();
 
         // #522: a big beast strikes from its own side too. It used to walk into the hero, whose model then looked mounted.
         Monster beast;

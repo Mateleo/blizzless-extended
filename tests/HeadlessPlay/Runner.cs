@@ -13,6 +13,7 @@ public static class Runner
         HostSetup.Boot(o);
         // The playthrough detectors watch every game while the event trace is on.
         DiIiS_NA.GameServer.GSSystem.GameSystem.PilotTrace.Enabled = o.Watch;
+        if (o.MovementAudit) MovementAudit.Install();
         if (o.CampaignTrace != null)
             CampaignTrace = TextWriter.Synchronized(new StreamWriter(o.CampaignTrace) { AutoFlush = true });
         var failed = new List<string>();
@@ -20,9 +21,18 @@ public static class Runner
         {
             Log.Info($"=== scenario {name} ===");
             var timer = System.Diagnostics.Stopwatch.StartNew();
+            var moves = MovementAudit.Mark;
             bool ok;
             try { ok = Scenarios.All[name](o); }
             catch (Exception ex) { Log.Fail($"{name}: {ex}"); ok = false; }
+            var wrong = MovementAudit.Since(moves);
+            foreach (var violation in wrong) Log.Info($"MOVEMENT {violation}");
+            if (wrong.Any(v => MovementAudit.Failing.Contains(v.Rule)))
+            {
+                Log.Fail($"{name}: {wrong.Count} movement violation(s): " +
+                    string.Join(", ", wrong.GroupBy(v => v.Rule).Select(g => $"{g.Count()} {g.Key}")));
+                ok = false;
+            }
             Log.Info($"scenario {name} {(ok ? "passed" : "failed")} in {timer.ElapsedMilliseconds} ms");
             if (!ok) failed.Add(name);
         }

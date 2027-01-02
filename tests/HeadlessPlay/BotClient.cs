@@ -19,6 +19,7 @@ public sealed class BotClient : IDisposable
     readonly ConcurrentQueue<(TimeSpan At, GameMessage Message)> _timeline = new();
     public int Packets, UndecodedPackets, BytesIn, DroppedMessages;
     public string CloseReason;
+    public Action<GameMessage> Observer;
     public bool Connected => !_closed;
     /// The client hangs: the connection stays, but nothing is read from it.
     public volatile bool Frozen;
@@ -131,6 +132,7 @@ public sealed class BotClient : IDisposable
                 var message = buffer.ParseMessage();
                 if (message == null) { UndecodedPackets++; return; }
                 Received.AddOrUpdate(message.GetType().Name, 1, (_, c) => c + 1);
+                Observer?.Invoke(message);
                 if (message is not DiIiS_NA.GameServer.MessageSystem.Message.Definitions.Tick.GameTickMessage)
                 {
                     Inbox.Enqueue(message);

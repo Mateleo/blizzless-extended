@@ -98,26 +98,33 @@ internal static class EscortCatchUpChecks
         return ok;
     }
 
-    // A near corner on a long way must not slow the companion to a walk.
+    // A companion left behind runs, in legs the client walks, and never faster than a run.
     static bool HurriesAroundCorners(Session s, Minion escort)
     {
         var player = s.Bot0.Player;
-        float? Pace(float corner, float goal)
+        var world = escort.World;
+        Vector3D away = null;
+        lock (s.Game.UpdateLock)
         {
-            var mark = s.Bot0.Client.MarkInbox();
-            var at = escort.Position;
-            new MoveToPointAction(escort, new Vector3D(at.X + corner, at.Y, at.Z)) { Goal = new Vector3D(at.X + goal, at.Y, at.Z) }
-                .Start(s.Game.TickCounter);
-            ACDTranslateNormalMessage Sent() => s.Bot0.Client.MessagesAfter(mark).OfType<ACDTranslateNormalMessage>()
-                .FirstOrDefault(m => m.ActorId == escort.DynamicID(player));
-            s.WaitUntil(() => Sent() != null, TimeSpan.FromSeconds(3));
-            return Sent()?.MovementSpeed;
+            escort.Brain.DeActivate();
+            foreach (var turn in Enumerable.Range(0, 8))
+            {
+                var angle = turn * MathF.PI / 4f;
+                var spot = new Vector3D(player.Position.X + MathF.Cos(angle) * 30f, player.Position.Y + MathF.Sin(angle) * 30f, player.Position.Z);
+                if (world.Nav.LineClear(player.Position, spot, 1f)) { away = world.Nav.OnGround(spot); break; }
+            }
+            if (away != null) escort.Locomotor.Go(away, 0.5f, scripted: true);
         }
-        escort.Brain.DeActivate();
-        var near = Pace(5f, 5f);
-        var far = Pace(5f, 40f);
-        escort.Brain.Activate();
-        return Scenarios.Expect(far > near * 1.5f, $"{escort.SNO} runs to a corner when the hero is far beyond it ({near:0.00} -> {far:0.00})");
+        if (away == null) return Scenarios.Expect(false, $"{escort.SNO}: open ground 30 units from the hero");
+        s.WaitUntil(() => !escort.Walking, TimeSpan.FromSeconds(5));
+        var mark = s.Bot0.Client.MarkInbox();
+        lock (s.Game.UpdateLock) escort.Brain.Activate();
+        s.WaitUntil(() => MovementHelpers.GetDistance(escort.Position, player.Position) < 9f, TimeSpan.FromSeconds(6));
+        var legs = s.Bot0.Client.MessagesAfter(mark).OfType<ACDTranslateNormalMessage>()
+            .Where(m => escort.TryGetDynamicID(player, out var id) && m.ActorId == id && m.MovementSpeed > 0f).ToList();
+        var fastest = legs.Select(m => m.MovementSpeed ?? 0f).DefaultIfEmpty(0f).Max();
+        return Scenarios.Expect(legs.Count > 0 && fastest >= Locomotor.RunSpeed && fastest < Locomotor.RunSpeed * 2f,
+            $"{escort.SNO} runs back to the hero from 30 units ({legs.Count} legs, fastest {fastest:0.00})");
     }
 
     // A short same-world hero teleport across open ground leaves the quest companion walking instead of snapping it.
